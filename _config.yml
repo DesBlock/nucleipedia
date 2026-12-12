@@ -1,5 +1,5 @@
-title: Nucleipedia: Nuclei Template Explorer
-description: "Browse, search and filter ProjectDiscovery's nuclei-templates."
+title: "Nucleipedia: Nuclei Template Explorer"
+description: "Browse, search and filter ProjectDiscovery\'s nuclei-templates."
 
 # Set url/baseurl for your repo. For a project page use:
 #   url: "https://USER.github.io"
@@ -8,8 +8,8 @@ url: ""
 baseurl: "/nucleipedia"
 
 # Custom settings used by the generator plugin
-templates_dir: src_templates
-templates_repo: https://github.com/projectdiscovery/nuclei-templates
+templates_dir: "src_templates"
+templates_repo: "https://github.com/projectdiscovery/nuclei-templates"
 
 exclude:
   - src_templates      # raw YAML; only read by _plugins/templates_generator.rb
