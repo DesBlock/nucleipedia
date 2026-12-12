@@ -1,0 +1,5 @@
+_site/
+src_templates/
+vendor/
+.jekyll-cache/
+Gemfile.lock
