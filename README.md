@@ -1,2 +1,2 @@
-# nucleipedia-
+# Nucleipedia
 Interactive Nuclei Template Browser
