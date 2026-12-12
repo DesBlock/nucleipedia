@@ -3,6 +3,13 @@
   "use strict";
 
   const PAGE_SIZE = 100;
+  const DEFAULT_SORT = "added-desc";
+  const SORT_FIELDS = {
+    "added-desc": ["added_at", -1],
+    "added-asc": ["added_at", 1],
+    "updated-desc": ["updated_at", -1],
+    "updated-asc": ["updated_at", 1],
+  };
   const SEV_ORDER = ["critical", "high", "medium", "low", "info", "unknown"];
   const SEV_CLASS = {
     critical: "sev-critical", high: "sev-high", medium: "sev-medium",
@@ -14,6 +21,7 @@
     severity: document.getElementById("severity"),
     tag: document.getElementById("tag"),
     type: document.getElementById("type"),
+    sort: document.getElementById("sort"),
     stats: document.getElementById("stats"),
     results: document.getElementById("results"),
     more: document.getElementById("more"),
@@ -43,6 +51,11 @@
       (!type || t.types.includes(type)) &&
       (!terms.length || terms.every((term) => t._h.includes(term)))
     );
+    const [field, direction] = SORT_FIELDS[els.sort.value] || SORT_FIELDS[DEFAULT_SORT];
+    filtered.sort((a, b) => {
+      const dateOrder = a[field].localeCompare(b[field]);
+      return dateOrder ? direction * dateOrder : a.path.localeCompare(b.path);
+    });
 
     shown = 0;
     els.results.innerHTML = "";
@@ -116,6 +129,7 @@
     if (els.severity.value) p.set("severity", els.severity.value);
     if (els.tag.value) p.set("tag", els.tag.value);
     if (els.type.value) p.set("type", els.type.value);
+    if (els.sort.value !== DEFAULT_SORT) p.set("sort", els.sort.value);
     const qs = p.toString();
     history.replaceState(null, "", location.pathname + (qs ? "?" + qs : ""));
   }
@@ -123,7 +137,7 @@
   /* ---------- events ---------- */
 
   els.q.addEventListener("input", debounce(applyFilters, 150));
-  [els.severity, els.tag, els.type].forEach((sel) =>
+  [els.severity, els.tag, els.type, els.sort].forEach((sel) =>
     sel.addEventListener("change", applyFilters));
   els.more.addEventListener("click", renderMore);
 
@@ -148,12 +162,14 @@
       });
       buildControls();
 
-      // prefill filters from the URL (?q=...&severity=...&tag=...&type=...)
+      // prefill filters and sorting from the URL
       const p = new URLSearchParams(location.search);
       els.q.value = p.get("q") || "";
       els.severity.value = p.get("severity") || "";
       els.tag.value = p.get("tag") || "";
       els.type.value = p.get("type") || "";
+      const sort = p.get("sort");
+      els.sort.value = Object.hasOwn(SORT_FIELDS, sort) ? sort : DEFAULT_SORT;
 
       applyFilters();
     })
