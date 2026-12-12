@@ -46,6 +46,29 @@ class SearchIndexTest < Minitest::Test
     assert_equal "2024-03-10T12:00:00Z", template["updated_at"]
   end
 
+  def test_missing_bulk_history_falls_back_and_skips_only_templates_without_history
+    tracked_path = File.join(@repository, "http", "tracked.yaml")
+    FileUtils.mkdir_p(File.dirname(tracked_path))
+    File.write(tracked_path, template_yaml)
+    commit("2024-04-10T12:00:00Z", "add tracked template")
+
+    tracked_index_path = File.join(@templates, "http", "tracked.yaml")
+    missing_index_path = File.join(@templates, "http", "missing.yaml")
+    FileUtils.mkdir_p(File.dirname(tracked_index_path))
+    FileUtils.cp(tracked_path, tracked_index_path)
+    File.write(missing_index_path, template_yaml.sub("test-template", "missing-template"))
+
+    templates = nil
+    _stdout, stderr = capture_io do
+      templates = SearchIndex.build(@templates, @repository, history: {})
+    end
+
+    assert_equal ["http/tracked.yaml"], templates.map { |template| template["path"] }
+    assert_equal "2024-04-10T12:00:00Z", templates.first["added_at"]
+    assert_equal "2024-04-10T12:00:00Z", templates.first["updated_at"]
+    assert_includes stderr, "Skipping template with no Git history: http/missing.yaml"
+  end
+
   private
 
   def template_yaml
