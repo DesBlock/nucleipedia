@@ -32,15 +32,17 @@ jobs:
       - name: Sync nuclei-templates
         run: |
           set -e
-          git clone --depth 1 https://github.com/projectdiscovery/nuclei-templates.git upstream
+          git clone https://github.com/projectdiscovery/nuclei-templates.git upstream
           mkdir -p src_templates
           # copy only the template category directories (skip .git*, top-level files)
           find upstream -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec cp -r {} src_templates/ \;
-          rm -rf upstream
           echo "Indexed source tree:" && du -sh src_templates
 
       - name: Generate search index
-        run: ruby scripts/build_search_index.rb
+        run: ruby scripts/build_search_index.rb src_templates search.json upstream
+
+      - name: Remove upstream checkout
+        run: rm -rf upstream
 
       - name: Build with Jekyll
         uses: actions/jekyll-build-pages@v1

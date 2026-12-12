@@ -5,8 +5,9 @@ Interactive Nuclei Template Browser that displays, searches, and filters
 built with [Jekyll](https://jekyllrb.com) and hosted on GitHub Pages.
 
 The site is fully static — there is no backend. A Ruby build script parses
-nuclei templates into a single JSON index, and a small vanilla-JS app fetches
-that index in the browser to provide instant search and filtering.
+nuclei templates and their Git dates into a single JSON index, and a small
+vanilla-JS app fetches that index in the browser to provide instant search,
+filtering, and sorting.
 
 ## Features
 
@@ -14,6 +15,8 @@ that index in the browser to provide instant search and filtering.
   severity, protocol type, and description (multi-term, debounced).
 - 🎛️ **Faceted filters** for severity, tag, and protocol (http, dns, network,
   tcp, ssl, headless, file, websocket).
+- 📅 **Date sorting** by original addition or latest update, including
+  oldest-first options. Newest-added templates are shown first by default.
 - 🏷️ **Clickable tag chips** on every result to filter by that tag.
 - 🔗 **Deep-linkable filter state** — filters are encoded in the URL query
   string (`?q=xss&severity=critical&tag=cve`), so filtered views are shareable.
@@ -27,7 +30,7 @@ that index in the browser to provide instant search and filtering.
 ```mermaid
 flowchart TD
     subgraph CI["GitHub Actions — on push, daily cron, or manual"]
-        A[Checkout site repo] --> B["git clone --depth 1<br/>projectdiscovery/nuclei-templates"]
+        A[Checkout site repo] --> B["git clone<br/>projectdiscovery/nuclei-templates"]
         B --> C["src_templates/<br/>(template category YAML files)"]
         C --> D["scripts/build_search_index.rb<br/>parse YAML → normalize → JSON"]
         D --> E["search.json"]
@@ -39,18 +42,19 @@ flowchart TD
     subgraph Browser["Visitor's browser (GitHub Pages)"]
         H --> I[index.html loads app.js]
         I --> J["fetch(BASE + '/search.json')"]
-        J --> K["Build filter dropdowns<br/>(severity / tag / protocol)"]
-        K --> L["Client-side search & filter<br/>in-memory, debounced"]
+        J --> K["Build filter and sort controls<br/>(severity / tag / protocol)"]
+        K --> L["Client-side search, filter & sort<br/>in-memory, debounced"]
         L --> M["Paginated result rendering<br/>+ URL query-string state"]
     end
 ```
 
 In short:
 
-1. **Sync** — CI shallow-clones the upstream nuclei-templates repo and copies
-   its template directories into `src_templates/` (git-ignored).
+1. **Sync** — the upstream checkout provides template directories copied into
+   `src_templates/` (git-ignored). Date indexing requires the full Git history.
 2. **Index** — `scripts/build_search_index.rb` reads every `*.yaml` file,
-   extracts `id`, `info` fields, and request-type blocks, and writes
+   extracts `id`, `info` fields, request-type blocks, and rename-aware original
+   addition/latest-update dates from upstream Git history, and writes
    `search.json`. Malformed YAML is skipped with a warning.
 3. **Build and deploy** — Jekyll copies the index into `_site/`, which is
    published to GitHub Pages via Actions.
@@ -59,6 +63,8 @@ In short:
 
 The index is generated explicitly before Jekyll runs, so it is included in
 the Pages artifact even when the Pages Jekyll environment skips custom plugins.
+The workflow retains the full-history upstream checkout through index
+generation, then removes it before Jekyll builds the Pages artifact.
 
 ## Repository layout
 
@@ -109,13 +115,15 @@ make serve
 
 Then open <http://localhost:4000>.
 
-The Makefile also exposes the steps individually if you prefer:
+The Makefile also exposes the sync and serve steps individually:
 
 ```bash
 make sync          # clone nuclei-templates into src_templates/ (refresh as needed)
-ruby scripts/build_search_index.rb
 bundle exec jekyll serve
 ```
+
+The index generator needs the full upstream Git history to calculate dates;
+it fails explicitly if given a shallow clone.
 
 Useful `jekyll serve` flags:
 
@@ -129,18 +137,19 @@ upstream templates; Jekyll rebuilds on the next request in watch mode.
 
 ### Local development workflow
 
-1. `make sync` to pull the latest templates.
-2. Run `ruby scripts/build_search_index.rb` after changing or syncing templates.
-3. Edit `scripts/build_search_index.rb`, `assets/js/app.js`, CSS, or
+1. `make sync` to pull the latest templates and regenerate the search index.
+2. Edit `scripts/build_search_index.rb`, `assets/js/app.js`, CSS, or
    `index.html` — Jekyll rebuilds automatically in serve mode.
-4. Verify at <http://localhost:4000>, then commit and push; the Actions
+3. Verify at <http://localhost:4000>, then commit and push; the Actions
    workflow builds and deploys on push to `main`.
 
 ## Testing checklist
 
 Run through this after changing the index script or the front-end:
 
-- [ ] **Index is generated**: run `ruby scripts/build_search_index.rb` and
+- [ ] **Unit tests**: run `ruby test/search_index_test.rb` and
+      `node test/app_sort_test.js`.
+- [ ] **Index is generated**: run `make sync` and
       confirm `count` in `search.json` is in the thousands.
 - [ ] **Build succeeds locally**: `bundle exec jekyll build` exits 0 and
       includes `search.json` in `_site/`.
@@ -148,8 +157,10 @@ Run through this after changing the index script or the front-end:
       (e.g. `CVE-2021-44228`), and an author name; results update as you type.
 - [ ] **Filters work**: severity (`critical`), a tag, and a protocol each
       narrow the result set; the stats line (`X / Y templates`) updates.
+- [ ] **Date sorting**: switch among newest/oldest added and recently/least
+      recently updated; confirm the visible order changes.
 - [ ] **Tag chips** on results set the tag filter when clicked.
-- [ ] **Deep links**: copy the URL after filtering, paste into a fresh tab,
+- [ ] **Deep links**: copy the URL after filtering or sorting, paste into a fresh tab,
       and confirm the filters are restored.
 - [ ] **Result links**: a template ID opens the correct file on GitHub.
 - [ ] **Pagination**: "Show more" loads the next 100 items and hides itself

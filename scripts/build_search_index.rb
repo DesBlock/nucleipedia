@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "open3"
 require "yaml"
 
 module SearchIndex
@@ -11,10 +12,59 @@ module SearchIndex
 
   module_function
 
-  def build(root)
+  def build(root, repository)
+    history = history_dates(repository)
+
     Dir[File.join(root, "**", "*.{yaml,yml}")].sort.filter_map do |path|
-      parse(root, path)
+      template = parse(root, path)
+      next unless template
+
+      template.merge(
+        history.fetch(template["path"]) do
+          raise "No Git history found for template: #{template["path"]}"
+        end
+      )
     end
+  end
+
+  def history_dates(repository)
+    shallow, error, status = Open3.capture3("git", "-C", repository, "rev-parse", "--is-shallow-repository")
+    raise "Failed to inspect Git history in #{repository}: #{error}" unless status.success?
+    if shallow.strip == "true"
+      raise "Upstream repository is shallow; full Git history is required to calculate template dates"
+    end
+
+    output, error, status = Open3.capture3(
+      "git", "-C", repository, "log", "--reverse", "--find-renames=50%",
+      "--name-status", "--format=commit%x09%cI", "--", "*.yaml", "*.yml"
+    )
+    raise "Failed to read template Git history from #{repository}: #{error}" unless status.success?
+
+    dates = {}
+    commit_date = nil
+    output.each_line do |line|
+      if line.start_with?("commit\t")
+        commit_date = line.chomp.split("\t", 2).last
+        next
+      end
+
+      fields = line.chomp.split("\t")
+      case fields.first
+      when "A"
+        dates[fields[1]] = { "added_at" => commit_date, "updated_at" => commit_date }
+      when "M", "T"
+        entry = dates[fields[1]] ||= { "added_at" => commit_date }
+        entry["updated_at"] = commit_date
+      when /\AR\d+\z/
+        entry = dates.delete(fields[1]) || { "added_at" => commit_date }
+        entry["updated_at"] = commit_date
+        dates[fields[2]] = entry
+      when "D"
+        dates.delete(fields[1])
+      end
+    end
+
+    dates
   end
 
   def parse(root, path)
@@ -50,19 +100,23 @@ module SearchIndex
   end
 end
 
-root = ARGV.fetch(0, "src_templates")
-output = ARGV.fetch(1, "search.json")
-abort "Template directory not found: #{root}" unless File.directory?(root)
+if $PROGRAM_NAME == __FILE__
+  root = ARGV.fetch(0, "src_templates")
+  output = ARGV.fetch(1, "search.json")
+  repository = ARGV.fetch(2, "upstream")
+  abort "Template directory not found: #{root}" unless File.directory?(root)
+  abort "Template Git repository not found: #{repository}" unless File.directory?(File.join(repository, ".git"))
 
-templates = SearchIndex.build(root)
-abort "No valid templates found in #{root}" if templates.empty?
+  templates = SearchIndex.build(root, repository)
+  abort "No valid templates found in #{root}" if templates.empty?
 
-File.write(
-  output,
-  JSON.generate(
-    "generated_at" => Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "count" => templates.length,
-    "templates" => templates
+  File.write(
+    output,
+    JSON.generate(
+      "generated_at" => Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+      "count" => templates.length,
+      "templates" => templates
+    )
   )
-)
-puts "Indexed #{templates.length} templates -> #{output}"
+  puts "Indexed #{templates.length} templates -> #{output}"
+end

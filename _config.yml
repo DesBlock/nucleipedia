@@ -11,6 +11,8 @@ templates_repo: "https://github.com/projectdiscovery/nuclei-templates"
 
 exclude:
   - src_templates      # raw YAML; only read by scripts/build_search_index.rb
+  - test
+  - upstream
   - Gemfile
   - Gemfile.lock
   - vendor
