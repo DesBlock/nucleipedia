@@ -5,6 +5,8 @@ require "open3"
 require "yaml"
 
 module SearchIndex
+  class HistoryLookupError < StandardError; end
+
   REQUEST_TYPES = %w[
     http dns network tcp ssl headless file websocket code fuzz
   ].freeze
@@ -12,19 +14,44 @@ module SearchIndex
 
   module_function
 
-  def build(root, repository)
-    history = history_dates(repository)
+  def build(root, repository, history: nil)
+    history ||= history_dates(repository)
 
     Dir[File.join(root, "**", "*.{yaml,yml}")].sort.filter_map do |path|
       template = parse(root, path)
       next unless template
 
-      template.merge(
-        history.fetch(template["path"]) do
-          raise "No Git history found for template: #{template["path"]}"
+      dates = history[template["path"]]
+      unless dates
+        begin
+          dates = history_dates_for(repository, template["path"])
+        rescue HistoryLookupError => e
+          warn "Skipping template with unavailable Git history: #{template["path"]} (#{e.message})"
+          next
         end
-      )
+      end
+      unless dates
+        warn "Skipping template with no Git history: #{template["path"]}"
+        next
+      end
+
+      template.merge(dates)
     end
+  end
+
+  def history_dates_for(repository, path)
+    output, error, status = Open3.capture3(
+      "git", "-C", repository, "log", "--follow", "--format=%cI",
+      "--reverse", "--", path
+    )
+    unless status.success?
+      raise HistoryLookupError, "git log failed: #{error.strip}"
+    end
+
+    dates = output.lines.map(&:strip).reject(&:empty?)
+    return if dates.empty?
+
+    { "added_at" => dates.first, "updated_at" => dates.last }
   end
 
   def history_dates(repository)
