@@ -5,7 +5,7 @@ description: "Browse, search and filter ProjectDiscovery's nuclei-templates."
 #   url: "https://USER.github.io"
 #   baseurl: "/REPO-NAME"
 url: ""
-baseurl: ""
+baseurl: "/nucleipedia"
 
 # Custom settings used by the generator plugin
 templates_dir: src_templates
