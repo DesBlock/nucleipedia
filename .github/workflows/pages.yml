@@ -39,11 +39,17 @@ jobs:
           rm -rf upstream
           echo "Indexed source tree:" && du -sh src_templates
 
+      - name: Generate search index
+        run: ruby scripts/build_search_index.rb
+
       - name: Build with Jekyll
         uses: actions/jekyll-build-pages@v1
         with:
           source: ./
           destination: ./_site
+
+      - name: Verify published search index
+        run: ruby -rjson -e 'index = JSON.parse(File.read("_site/search.json")); abort "Search index is empty or incomplete" unless index["count"].positive? && index["templates"].length == index["count"]'
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

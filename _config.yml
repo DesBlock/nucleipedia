@@ -7,12 +7,10 @@ description: "Browse, search and filter ProjectDiscoverys nuclei-templates."
 url: ""
 baseurl: "/nucleipedia"
 
-# Custom settings used by the generator plugin
-templates_dir: "src_templates"
 templates_repo: "https://github.com/projectdiscovery/nuclei-templates"
 
 exclude:
-  - src_templates      # raw YAML; only read by _plugins/templates_generator.rb
+  - src_templates      # raw YAML; only read by scripts/build_search_index.rb
   - Gemfile
   - Gemfile.lock
   - vendor
