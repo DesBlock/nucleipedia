@@ -1,0 +1,44 @@
+:root {
+  --bg: #0d1117; --panel: #161b22; --border: #30363d;
+  --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff;
+  --critical: #ff7b72; --high: #ffa657; --medium: #d29922;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+a { color: var(--accent); }
+
+.site-header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 24px 0 16px; }
+.site-header h1 { margin: 0; font-size: 22px; }
+.site-header h1 a { color: var(--text); text-decoration: none; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 20px 0 12px; }
+input, select, button { background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font: inherit; }
+#q { flex: 1 1 260px; }
+#stats { color: var(--muted); margin-left: auto; white-space: nowrap; }
+.chip, .more button { cursor: pointer; }
+
+#results { list-style: none; margin: 0; padding: 0; }
+.item { background: var(--panel); border: 1px solid var(--border);
+        border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+.line1 a { font-weight: 600; text-decoration: none; }
+.badge { font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+         padding: 1px 7px; border-radius: 10px; border: 1px solid var(--border);
+         color: var(--muted); margin-left: 6px; }
+.sev-critical { color: var(--critical); border-color: var(--critical); }
+.sev-high     { color: var(--high);     border-color: var(--high); }
+.sev-medium   { color: var(--medium);   border-color: var(--medium); }
+.sev-info     { color: var(--accent);   border-color: var(--accent); }
+.name { margin-top: 2px; }
+.meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.desc { color: var(--muted); font-size: 13px; margin-top: 6px; }
+.tags { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 12px; }
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.more { text-align: center; margin: 16px 0 32px; }
+.more button { padding: 8px 24px; }
+.foot { color: var(--muted); font-size: 13px; padding: 16px;
+        border-top: 1px solid var(--border); margin-top: 24px; }
