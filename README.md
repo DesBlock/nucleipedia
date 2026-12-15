@@ -15,8 +15,8 @@ filtering, and sorting.
   severity, protocol type, and description (multi-term, debounced).
 - 🎛️ **Faceted filters** for severity, tag, and protocol (http, dns, network,
   tcp, ssl, headless, file, websocket).
-- 📅 **Date sorting** by original addition or latest update, including
-  oldest-first options. Newest-added templates are shown first by default.
+- 📅 **Date sorting** by original addition date (newest or oldest first),
+  with newest-added templates shown first by default.
 - 🏷️ **Clickable tag chips** on every result to filter by that tag.
 - 🔗 **Deep-linkable filter state** — filters are encoded in the URL query
   string (`?q=xss&severity=critical&tag=cve`), so filtered views are shareable.
@@ -54,8 +54,8 @@ In short:
    `src_templates/` (git-ignored). Date indexing requires the full Git history.
 2. **Index** — `scripts/build_search_index.rb` reads every `*.yaml` file,
    extracts `id`, `info` fields, request-type blocks, and rename-aware original
-   addition/latest-update dates from upstream Git history, and writes
-   `search.json`. Malformed YAML is skipped with a warning.
+   addition dates from upstream Git history, and writes `search.json`.
+   Malformed YAML is skipped with a warning.
 3. **Build and deploy** — Jekyll copies the index into `_site/`, which is
    published to GitHub Pages via Actions.
 4. **Explore** — the browser fetches the index once and does all searching
@@ -89,7 +89,7 @@ generation, then removes it before Jekyll builds the Pages artifact.
 ### Prerequisites
 
 | Tool | Version | Notes |
-|------|---------|-------|
+| ------ | --------- | ------- |
 | Ruby | ≥ 2.7 (3.x recommended) | Use [rbenv](https://github.com/rbenv/rbenv) or [rvm](https://rvm.io) |
 | Bundler | any recent | `gem install bundler` |
 | Git | any recent | Used to clone upstream templates |
@@ -100,10 +100,13 @@ On Debian/Ubuntu you may need `ruby-full ruby-dev build-essential` before
 ### Setup
 
 ```bash
-git clone https://github.com/DesBlock/nuclei-template-explorer.git
-cd nuclei-template-explorer
+git clone https://github.com/DesBlock/nucleipedia.git
+cd nucleipedia
 bundle install
 ```
+
+Gems install into `vendor/bundle` inside the repo (configured via the
+committed `.bundle/config`), so no root/sudo is needed.
 
 ### Run the dev server
 
@@ -113,13 +116,18 @@ The easiest way — sync templates and serve in one step:
 make serve
 ```
 
+The first `make serve` clones the full nuclei-templates repository (a few
+hundred MB, with Git history), so it can take a while. Afterwards it's fast.
+
 Then open <http://localhost:4000>.
 
 The Makefile also exposes the sync and serve steps individually:
 
 ```bash
-make sync          # clone nuclei-templates into src_templates/ (refresh as needed)
-bundle exec jekyll serve
+make sync                    # clone nuclei-templates, build search.json, then
+                             # run bundle install + jekyll serve (Makefile target)
+bundle install               # only needed once (or after Gemfile changes)
+bundle exec jekyll serve     # serve without re-syncing templates
 ```
 
 The index generator needs the full upstream Git history to calculate dates;
@@ -157,8 +165,8 @@ Run through this after changing the index script or the front-end:
       (e.g. `CVE-2021-44228`), and an author name; results update as you type.
 - [ ] **Filters work**: severity (`critical`), a tag, and a protocol each
       narrow the result set; the stats line (`X / Y templates`) updates.
-- [ ] **Date sorting**: switch among newest/oldest added and recently/least
-      recently updated; confirm the visible order changes.
+- [ ] **Date sorting**: switch between newest/oldest added; confirm the
+      visible order changes.
 - [ ] **Tag chips** on results set the tag filter when clicked.
 - [ ] **Deep links**: copy the URL after filtering or sorting, paste into a fresh tab,
       and confirm the filters are restored.
@@ -188,9 +196,10 @@ Make sure **Settings → Pages → Source** is set to **GitHub Actions**.
 ## Troubleshooting
 
 | Symptom | Fix |
-|---------|-----|
+| --------- | ----- |
 | `search.json` 404s in production | Check that the **Generate search index** workflow step succeeded and that Pages source is **GitHub Actions** |
 | `bundle install` fails on native gems | Install build tools (`build-essential`, `ruby-dev`) or use a prebuilt Ruby (rbenv/rvm) |
+| `bundle install` fails with a `PermissionError` writing to `/var/lib/gems/...` | Gems are installing into a system directory you can't write to. Run `bundle config set --local path 'vendor/bundle'` (or just use the committed `.bundle/config`, which does this for you) and re-run `bundle install` |
 | Blank results page | Check the browser console for a `search.json` fetch error; with a non-empty `baseurl`, ensure you set it in `_config.yml` |
 | Slow first load | Expected — the index is a few MB uncompressed (gzipped it's much smaller). Consider trimming fields in the generator if needed |
 | A template is missing from the index | Look for a `warn` line during build naming the skipped file (invalid YAML) |

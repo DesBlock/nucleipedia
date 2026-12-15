@@ -51,7 +51,7 @@ module SearchIndex
     dates = output.lines.map(&:strip).reject(&:empty?)
     return if dates.empty?
 
-    { "added_at" => dates.first, "updated_at" => dates.last }
+    { "added_at" => dates.first }
   end
 
   def history_dates(repository)
@@ -78,13 +78,11 @@ module SearchIndex
       fields = line.chomp.split("\t")
       case fields.first
       when "A"
-        dates[fields[1]] = { "added_at" => commit_date, "updated_at" => commit_date }
+        dates[fields[1]] = { "added_at" => commit_date }
       when "M", "T"
-        entry = dates[fields[1]] ||= { "added_at" => commit_date }
-        entry["updated_at"] = commit_date
+        dates[fields[1]] ||= { "added_at" => commit_date }
       when /\AR\d+\z/
         entry = dates.delete(fields[1]) || { "added_at" => commit_date }
-        entry["updated_at"] = commit_date
         dates[fields[2]] = entry
       when "D"
         dates.delete(fields[1])

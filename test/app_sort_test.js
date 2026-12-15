@@ -5,9 +5,10 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8");
 const templates = [
-  template("old", "2020-01-01T00:00:00Z", "2024-01-01T00:00:00Z"),
-  template("middle", "2022-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
-  template("new", "2024-01-01T00:00:00Z", "2023-01-01T00:00:00Z"),
+  template("old", "2020-01-01T00:00:00Z"),
+  template("middle", "2022-01-01T00:00:00Z"),
+  template("new", "2024-01-01T00:00:00Z"),
+  template("stable", "2021-05-01T00:00:00Z"),
 ];
 
 class Element {
@@ -69,7 +70,7 @@ async function loadApp(search = "") {
   return { elements, history };
 }
 
-function template(id, addedAt, updatedAt) {
+function template(id, addedAt) {
   return {
     id,
     name: id,
@@ -82,7 +83,6 @@ function template(id, addedAt, updatedAt) {
     path: `${id}.yaml`,
     url: `/${id}.yaml`,
     added_at: addedAt,
-    updated_at: updatedAt,
   };
 }
 
@@ -93,20 +93,22 @@ function visibleIds(results) {
 
 (async () => {
   const { elements, history } = await loadApp();
-  assert.deepEqual(visibleIds(elements.results), ["new", "middle", "old"]);
+  assert.deepEqual(visibleIds(elements.results), ["new", "middle", "stable", "old"]);
+
+  // Result cards show the release (addition) date only.
+  assert.match(elements.results.innerHTML, /Released 2022-01-01</);
+  assert.match(elements.results.innerHTML, /Released 2021-05-01</);
+  assert.doesNotMatch(elements.results.innerHTML, /updated/);
 
   elements.sort.value = "added-asc";
   elements.sort.listeners.change();
-  assert.deepEqual(visibleIds(elements.results), ["old", "middle", "new"]);
+  assert.deepEqual(visibleIds(elements.results), ["old", "stable", "middle", "new"]);
   assert.match(history.url, /sort=added-asc/);
 
-  elements.sort.value = "updated-desc";
-  elements.sort.listeners.change();
-  assert.deepEqual(visibleIds(elements.results), ["middle", "old", "new"]);
-
-  const restored = await loadApp("?sort=updated-asc");
-  assert.equal(restored.elements.sort.value, "updated-asc");
-  assert.deepEqual(visibleIds(restored.elements.results), ["new", "old", "middle"]);
+  // Removed "updated" sort values fall back to the default sorting.
+  const restored = await loadApp("?sort=updated-desc");
+  assert.equal(restored.elements.sort.value, "added-desc");
+  assert.deepEqual(visibleIds(restored.elements.results), ["new", "middle", "stable", "old"]);
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

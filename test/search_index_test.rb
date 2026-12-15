@@ -22,7 +22,7 @@ class SearchIndexTest < Minitest::Test
     FileUtils.remove_entry(@workspace)
   end
 
-  def test_build_tracks_original_addition_across_rename_and_latest_update
+  def test_build_tracks_original_addition_across_rename_without_updated_date
     original_path = File.join(@repository, "legacy", "template.yaml")
     FileUtils.mkdir_p(File.dirname(original_path))
     File.write(original_path, template_yaml)
@@ -43,7 +43,7 @@ class SearchIndexTest < Minitest::Test
     template = SearchIndex.build(@templates, @repository).first
 
     assert_equal "2024-01-10T12:00:00Z", template["added_at"]
-    assert_equal "2024-03-10T12:00:00Z", template["updated_at"]
+    refute template.key?("updated_at")
   end
 
   def test_missing_bulk_history_falls_back_and_skips_only_templates_without_history
@@ -65,7 +65,7 @@ class SearchIndexTest < Minitest::Test
 
     assert_equal ["http/tracked.yaml"], templates.map { |template| template["path"] }
     assert_equal "2024-04-10T12:00:00Z", templates.first["added_at"]
-    assert_equal "2024-04-10T12:00:00Z", templates.first["updated_at"]
+    refute templates.first.key?("updated_at")
     assert_includes stderr, "Skipping template with no Git history: http/missing.yaml"
   end
 

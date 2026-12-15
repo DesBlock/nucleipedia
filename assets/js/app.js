@@ -1,4 +1,4 @@
-/* Nuclei Template Explorer — client-side search & filter over /search.json */
+/* Nucleipedia — client-side search & filter over /search.json */
 (function () {
   "use strict";
 
@@ -7,8 +7,6 @@
   const SORT_FIELDS = {
     "added-desc": ["added_at", -1],
     "added-asc": ["added_at", 1],
-    "updated-desc": ["updated_at", -1],
-    "updated-asc": ["updated_at", 1],
   };
   const SEV_ORDER = ["critical", "high", "medium", "low", "info", "unknown"];
   const SEV_CLASS = {
@@ -34,6 +32,8 @@
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const fmtDate = (iso) => iso.slice(0, 10);
 
   const debounce = (fn, ms) => {
     let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
@@ -75,13 +75,14 @@
       .join("");
     const refs = t.refs.length
       ? ` · <a href="${esc(t.refs[0])}" target="_blank" rel="noopener">ref</a>` : "";
+    const released = t.added_at ? ` · Released ${esc(fmtDate(t.added_at))}` : "";
     return `<li class="item">
       <div class="line1">
         <a href="${esc(t.url)}" target="_blank" rel="noopener" title="${esc(t.path)}">${esc(t.id)}</a>
         ${badges}
       </div>
       ${t.name ? `<div class="name">${esc(t.name)}</div>` : ""}
-      <div class="meta">${esc(t.author)}${t.types.length ? " · " + esc(t.types.join(", ")) : ""}${refs}</div>
+      <div class="meta">${esc(t.author)}${t.types.length ? " · " + esc(t.types.join(", ")) : ""}${refs}${released}</div>
       ${t.desc ? `<div class="desc">${esc(t.desc)}</div>` : ""}
       ${tags ? `<div class="tags">${tags}</div>` : ""}
     </li>`;
