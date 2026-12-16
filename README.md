@@ -1,5 +1,7 @@
 # Nucleipedia
 
+Live Site: https://desblock.github.io/nucleipedia/
+
 Interactive Nuclei Template Browser that displays, searches, and filters
 [ProjectDiscovery's nuclei-templates](https://github.com/projectdiscovery/nuclei-templates),
 built with [Jekyll](https://jekyllrb.com) and hosted on GitHub Pages.
