@@ -1,0 +1,42 @@
+AllCops:
+  NewCops: enable
+  Exclude:
+    - "_site/**/*"
+    - "vendor/**/*"
+    - "src_templates/**/*"
+    - "node_modules/**/*"
+    - "upstream/**/*"
+
+Style/Documentation:
+  Enabled: false
+
+# Stated explicitly so a RuboCop default change can't silently flip the
+# style the codebase was reformatted to.
+Style/StringLiterals:
+  EnforcedStyle: single_quotes
+
+Style/FrozenStringLiteralComment:
+  Exclude:
+    - "Gemfile"
+
+Metrics/ModuleLength:
+  Max: 150
+
+Metrics/MethodLength:
+  Max: 35
+
+Metrics/ClassLength:
+  Max: 200
+
+Metrics/BlockLength:
+  Exclude:
+    - "test/**/*"
+
+Metrics/AbcSize:
+  Max: 50
+
+Metrics/CyclomaticComplexity:
+  Max: 12
+
+Metrics/PerceivedComplexity:
+  Max: 12

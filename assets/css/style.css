@@ -15,7 +15,7 @@ a { color: var(--accent); }
 .sub { color: var(--muted); margin: 4px 0 0; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 20px 0 12px; }
-input, select, button { background: var(--panel); color: var(--text);
+input, select, button, .gh-btn { background: var(--panel); color: var(--text);
   border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font: inherit; }
 #q { flex: 1 1 260px; }
 #stats { color: var(--muted); margin-left: auto; white-space: nowrap; }
@@ -24,7 +24,13 @@ input, select, button { background: var(--panel); color: var(--text);
 #results { list-style: none; margin: 0; padding: 0; }
 .item { background: var(--panel); border: 1px solid var(--border);
         border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
-.line1 a { font-weight: 600; text-decoration: none; }
+.line1 { display: flex; align-items: center; flex-wrap: wrap; }
+.toggle { background: none; border: none; padding: 0; font-weight: 600;
+          color: var(--accent); cursor: pointer; display: inline-flex;
+          align-items: center; gap: 4px; }
+.toggle:hover { text-decoration: underline; }
+.chevron { display: inline-block; font-size: 11px; transition: transform .15s ease; }
+.item.expanded .chevron { transform: rotate(90deg); }
 .badge { font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
          padding: 1px 7px; border-radius: 10px; border: 1px solid var(--border);
          color: var(--muted); margin-left: 6px; }
@@ -37,7 +43,25 @@ input, select, button { background: var(--panel); color: var(--text);
 .desc { color: var(--muted); font-size: 13px; margin-top: 6px; }
 .tags { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 12px; padding: 2px 8px; border-radius: 12px; }
-.chip:hover { border-color: var(--accent); color: var(--accent); }
+.chip:hover, .gh-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.details { display: none; margin-top: 10px; padding-top: 10px;
+           border-top: 1px solid var(--border); font-size: 14px; }
+.item.expanded .details { display: block; }
+.detail-row, .kv-row { display: flex; gap: 10px; }
+.detail-row { margin-top: 6px; }
+.detail-row:first-child { margin-top: 0; }
+.detail-label { color: var(--muted); min-width: 90px; flex-shrink: 0; }
+.yaml { margin: 0; flex: 1; min-width: 0; max-height: 320px; overflow: auto;
+        background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+        padding: 8px 10px; font-size: 12px; white-space: pre-wrap;
+        overflow-wrap: anywhere; }
+.kv { flex: 1; min-width: 0; }
+.kv-key { color: var(--muted); min-width: 130px; flex-shrink: 0;
+          overflow-wrap: anywhere; }
+.kv-val { overflow-wrap: anywhere; }
+.gh-btn { display: inline-block; margin-top: 12px; padding: 8px 14px;
+          text-decoration: none; cursor: pointer; }
 .more { text-align: center; margin: 16px 0 32px; }
 .more button { padding: 8px 24px; }
 .foot { color: var(--muted); font-size: 13px; padding: 16px;

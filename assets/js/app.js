@@ -4,10 +4,7 @@
 
   const PAGE_SIZE = 100;
   const DEFAULT_SORT = "added-desc";
-  const SORT_FIELDS = {
-    "added-desc": ["added_at", -1],
-    "added-asc": ["added_at", 1],
-  };
+  const SORT_DIRECTIONS = { "added-desc": -1, "added-asc": 1 };
   const SEV_ORDER = ["critical", "high", "medium", "low", "info", "unknown"];
   const SEV_CLASS = {
     critical: "sev-critical", high: "sev-high", medium: "sev-medium",
@@ -51,9 +48,9 @@
       (!type || t.types.includes(type)) &&
       (!terms.length || terms.every((term) => t._h.includes(term)))
     );
-    const [field, direction] = SORT_FIELDS[els.sort.value] || SORT_FIELDS[DEFAULT_SORT];
+    const direction = SORT_DIRECTIONS[els.sort.value] ?? SORT_DIRECTIONS[DEFAULT_SORT];
     filtered.sort((a, b) => {
-      const dateOrder = a[field].localeCompare(b[field]);
+      const dateOrder = a.added_at.localeCompare(b.added_at);
       return dateOrder ? direction * dateOrder : a.path.localeCompare(b.path);
     });
 
@@ -66,25 +63,62 @@
 
   /* ---------- rendering ---------- */
 
+  const shortDesc = (s) => s.length > 240 ? s.slice(0, 240).trimEnd() + "…" : s;
+
+  const chip = (g) => {
+    const e = esc(g);
+    return `<button class="chip" data-tag="${e}">${e}</button>`;
+  };
+  const refLink = (r) => {
+    const e = esc(r);
+    return /^https?:\/\//i.test(r)
+      ? `<a href="${e}" target="_blank" rel="noopener">${e}</a>` : e;
+  };
+  const row = (label, content) => content
+    ? `<div class="detail-row"><span class="detail-label">${label}</span>${content}</div>` : "";
+  const textRow = (label, value) => value ? row(label, `<span>${esc(value)}</span>`) : "";
+  const yamlRow = (label, value) => value ? row(label, `<pre class="yaml">${esc(value)}</pre>`) : "";
+  const kvRows = (obj, label) => {
+    const rows = Object.entries(obj || {}).map(([k, v]) =>
+      `<div class="kv-row"><span class="kv-key">${esc(k)}</span><span class="kv-val">${
+        Array.isArray(v) ? esc(v.join(", ")) : esc(v)
+      }</span></div>`).join("");
+    return row(label, rows ? `<div class="kv">${rows}</div>` : "");
+  };
+
   function itemHTML(t) {
     const badges = t.severity
       .map((s) => `<span class="badge ${SEV_CLASS[s] || ""}">${esc(s)}</span>`)
       .join("");
-    const tags = t.tags.slice(0, 12)
-      .map((g) => `<button class="chip" data-tag="${esc(g)}">${esc(g)}</button>`)
-      .join("");
-    const refs = t.refs.length
-      ? ` · <a href="${esc(t.refs[0])}" target="_blank" rel="noopener">ref</a>` : "";
+    const chips = t.tags.map(chip);
+    const tags = chips.slice(0, 12).join("");
+    const allTags = chips.join("");
     const released = t.added_at ? ` · Released ${esc(fmtDate(t.added_at))}` : "";
     return `<li class="item">
       <div class="line1">
-        <a href="${esc(t.url)}" target="_blank" rel="noopener" title="${esc(t.path)}">${esc(t.id)}</a>
+        <button class="toggle" aria-expanded="false" title="${esc(t.path)}">
+          <span class="chevron" aria-hidden="true">&#9656;</span>${esc(t.id)}
+        </button>
         ${badges}
       </div>
       ${t.name ? `<div class="name">${esc(t.name)}</div>` : ""}
-      <div class="meta">${esc(t.author)}${t.types.length ? " · " + esc(t.types.join(", ")) : ""}${refs}${released}</div>
-      ${t.desc ? `<div class="desc">${esc(t.desc)}</div>` : ""}
+      <div class="meta">${esc(t.author)}${t.types.length ? " · " + esc(t.types.join(", ")) : ""}${released}</div>
+      ${t.desc ? `<div class="desc" title="${esc(t.desc)}">${esc(shortDesc(t.desc))}</div>` : ""}
       ${tags ? `<div class="tags">${tags}</div>` : ""}
+      <div class="details">
+        ${textRow("Description", t.desc)}
+        ${textRow("Impact", t.impact)}
+        ${textRow("Remediation", t.remediation)}
+        ${row("Tags", allTags ? `<span class="tags">${allTags}</span>` : "")}
+        ${row("References", t.refs.length ? `<span>${t.refs.map(refLink).join("<br>")}</span>` : "")}
+        ${kvRows(t.classification, "Classification")}
+        ${kvRows(t.metadata, "Metadata")}
+        ${row("Self-contained", t["self-contained"] === false ? "<span>no</span>" : "")}
+        ${yamlRow("Template settings", t["top-level"])}
+        ${yamlRow("Request blocks", t["request-blocks"])}
+        ${row("Path", `<code>${esc(t.path)}</code>`)}
+        <a class="gh-btn" href="${esc(t.url)}" target="_blank" rel="noopener">View on GitHub</a>
+      </div>
     </li>`;
   }
 
@@ -143,11 +177,18 @@
   els.more.addEventListener("click", renderMore);
 
   els.results.addEventListener("click", (e) => {
-    const chip = e.target.closest(".chip");
-    if (!chip) return;
-    els.tag.value = chip.dataset.tag;
-    applyFilters();
-    els.q.scrollIntoView({ block: "nearest" });
+    const chipBtn = e.target.closest(".chip");
+    if (chipBtn) {
+      els.tag.value = chipBtn.dataset.tag;
+      applyFilters();
+      els.q.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    const toggle = e.target.closest(".toggle");
+    if (!toggle) return;
+    const expanded = toggle.getAttribute("aria-expanded") !== "true";
+    toggle.setAttribute("aria-expanded", String(expanded));
+    toggle.closest(".item").classList.toggle("expanded", expanded);
   });
 
   /* ---------- boot ---------- */
@@ -170,7 +211,7 @@
       els.tag.value = p.get("tag") || "";
       els.type.value = p.get("type") || "";
       const sort = p.get("sort");
-      els.sort.value = Object.hasOwn(SORT_FIELDS, sort) ? sort : DEFAULT_SORT;
+      els.sort.value = Object.hasOwn(SORT_DIRECTIONS, sort) ? sort : DEFAULT_SORT;
 
       applyFilters();
     })

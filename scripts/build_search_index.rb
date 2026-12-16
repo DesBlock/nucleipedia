@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "json"
-require "open3"
-require "yaml"
+require 'json'
+require 'open3'
+require 'yaml'
 
 module SearchIndex
   class HistoryLookupError < StandardError; end
@@ -10,60 +10,58 @@ module SearchIndex
   REQUEST_TYPES = %w[
     http dns network tcp ssl headless file websocket code fuzz
   ].freeze
-  TEMPLATE_REPO = "https://github.com/projectdiscovery/nuclei-templates"
+  TEMPLATE_REPO = 'https://github.com/projectdiscovery/nuclei-templates'
+
+  # Top-level keys that already get a dedicated row in the expanded view
+  # (id/info, self-contained, request blocks), so the "Template settings"
+  # YAML must not repeat them.
+  TOP_LEVEL_EXCLUDED = (%w[id info self-contained] + REQUEST_TYPES).freeze
 
   module_function
 
   def build(root, repository, history: nil)
-    history ||= history_dates(repository)
+    history ||= added_dates(repository)
 
-    Dir[File.join(root, "**", "*.{yaml,yml}")].sort.filter_map do |path|
+    Dir[File.join(root, '**', '*.{yaml,yml}')].sort.filter_map do |path|
       template = parse(root, path)
       next unless template
 
-      dates = history[template["path"]]
-      unless dates
-        begin
-          dates = history_dates_for(repository, template["path"])
-        rescue HistoryLookupError => e
-          warn "Skipping template with unavailable Git history: #{template["path"]} (#{e.message})"
-          next
-        end
+      begin
+        added_at = history[template['path']] || added_date_for(repository, template['path'])
+      rescue HistoryLookupError => e
+        warn "Skipping template with unavailable Git history: #{template['path']} (#{e.message})"
+        next
       end
-      unless dates
-        warn "Skipping template with no Git history: #{template["path"]}"
+      unless added_at
+        warn "Skipping template with no Git history: #{template['path']}"
         next
       end
 
-      template.merge(dates)
+      template.merge('added_at' => added_at)
     end
   end
 
-  def history_dates_for(repository, path)
+  def added_date_for(repository, path)
     output, error, status = Open3.capture3(
-      "git", "-C", repository, "log", "--follow", "--format=%cI",
-      "--reverse", "--", path
+      'git', '-C', repository, 'log', '--follow', '--format=%cI',
+      '--reverse', '--', path
     )
-    unless status.success?
-      raise HistoryLookupError, "git log failed: #{error.strip}"
-    end
+    raise HistoryLookupError, "git log failed: #{error.strip}" unless status.success?
 
-    dates = output.lines.map(&:strip).reject(&:empty?)
-    return if dates.empty?
-
-    { "added_at" => dates.first }
+    output.lines.map(&:strip).reject(&:empty?).first
   end
 
-  def history_dates(repository)
-    shallow, error, status = Open3.capture3("git", "-C", repository, "rev-parse", "--is-shallow-repository")
+  # Bulk path => addition-date map for the whole upstream repository.
+  def added_dates(repository)
+    shallow, error, status = Open3.capture3('git', '-C', repository, 'rev-parse', '--is-shallow-repository')
     raise "Failed to inspect Git history in #{repository}: #{error}" unless status.success?
-    if shallow.strip == "true"
-      raise "Upstream repository is shallow; full Git history is required to calculate template dates"
+    if shallow.strip == 'true'
+      raise 'Upstream repository is shallow; full Git history is required to calculate template dates'
     end
 
     output, error, status = Open3.capture3(
-      "git", "-C", repository, "log", "--reverse", "--find-renames=50%",
-      "--name-status", "--format=commit%x09%cI", "--", "*.yaml", "*.yml"
+      'git', '-C', repository, 'log', '--reverse', '--find-renames=50%',
+      '--name-status', '--format=commit%x09%cI', '--', '*.yaml', '*.yml'
     )
     raise "Failed to read template Git history from #{repository}: #{error}" unless status.success?
 
@@ -77,14 +75,13 @@ module SearchIndex
 
       fields = line.chomp.split("\t")
       case fields.first
-      when "A"
-        dates[fields[1]] = { "added_at" => commit_date }
-      when "M", "T"
-        dates[fields[1]] ||= { "added_at" => commit_date }
+      when 'A'
+        dates[fields[1]] = commit_date
+      when 'M', 'T'
+        dates[fields[1]] ||= commit_date
       when /\AR\d+\z/
-        entry = dates.delete(fields[1]) || { "added_at" => commit_date }
-        dates[fields[2]] = entry
-      when "D"
+        dates[fields[2]] = dates.delete(fields[1]) || commit_date
+      when 'D'
         dates.delete(fields[1])
       end
     end
@@ -94,26 +91,61 @@ module SearchIndex
 
   def parse(root, path)
     data = YAML.safe_load(File.read(path), aliases: true)
-    return unless data.is_a?(Hash) && data["id"]
+    return unless data.is_a?(Hash) && data['id']
 
-    info = data["info"] || {}
+    info = data['info'] || {}
     rel = path[(root.length + 1)..]
 
     {
-      "id" => data["id"].to_s,
-      "name" => info["name"].to_s,
-      "author" => list(info["author"]).join(", "),
-      "tags" => list(info["tags"]).uniq.sort,
-      "severity" => list(info["severity"]).map(&:downcase),
-      "types" => REQUEST_TYPES.select { |type| data.key?(type) },
-      "refs" => list(info["reference"]).first(5),
-      "desc" => info["description"].to_s.strip[0, 300],
-      "path" => rel,
-      "url" => "#{TEMPLATE_REPO}/blob/main/#{rel}"
+      'id' => data['id'].to_s,
+      'name' => info['name'].to_s,
+      'author' => list(info['author']).join(', '),
+      'tags' => list(info['tags']).uniq.sort,
+      'severity' => list(info['severity']).map(&:downcase),
+      'types' => REQUEST_TYPES.select { |type| data.key?(type) },
+      'refs' => list(info['reference']),
+      'desc' => info['description'].to_s.strip,
+      'impact' => info['impact'].to_s.strip,
+      'remediation' => info['remediation'].to_s.strip,
+      'classification' => mapping(info['classification']),
+      'metadata' => mapping(info['metadata']),
+      'self-contained' => boolean(data['self-contained']),
+      'top-level' => top_level_yaml(data),
+      'request-blocks' => request_blocks_yaml(data),
+      'path' => rel,
+      'url' => "#{TEMPLATE_REPO}/blob/main/#{rel}"
     }
   rescue Psych::Exception, ArgumentError, Encoding::CompatibilityError
     warn "Skipping malformed template: #{path}"
     nil
+  end
+
+  # Non-info top-level fields that describe template behavior (flags,
+  # filters, variables, workflow sub-templates, flow engine), serialized
+  # as a YAML string for display in the expanded view.
+  def top_level_yaml(data)
+    yaml_section(data.reject { |key, _| TOP_LEVEL_EXCLUDED.include?(key) })
+  end
+
+  # Protocol request blocks (http, dns, tcp, code, ...) as a YAML string.
+  def request_blocks_yaml(data)
+    yaml_section(data.slice(*REQUEST_TYPES))
+  end
+
+  def yaml_section(hash)
+    return '' if hash.empty?
+
+    YAML.dump(hash)
+  end
+
+  # Stringify YAML mappings (e.g. classification, metadata) into a flat,
+  # key-sorted hash so JSON output stays stable.
+  def mapping(value)
+    return {} unless value.is_a?(Hash)
+
+    value.each_with_object({}) do |(key, val), result|
+      result[key.to_s.strip] = val.is_a?(Array) ? val.map(&:to_s) : val.to_s.strip
+    end.sort.to_h
   end
 
   def list(value)
@@ -123,14 +155,22 @@ module SearchIndex
     else value.to_s.split(/[,\n]/).map(&:strip).reject(&:empty?)
     end
   end
+
+  # Normalizes the optional `self-contained` flag to true/false, keeping nil
+  # when the template doesn't set it.
+  def boolean(value)
+    return nil if value.nil?
+
+    [true, 'true'].include?(value)
+  end
 end
 
 if $PROGRAM_NAME == __FILE__
-  root = ARGV.fetch(0, "src_templates")
-  output = ARGV.fetch(1, "search.json")
-  repository = ARGV.fetch(2, "upstream")
+  root = ARGV.fetch(0, 'src_templates')
+  output = ARGV.fetch(1, 'search.json')
+  repository = ARGV.fetch(2, 'upstream')
   abort "Template directory not found: #{root}" unless File.directory?(root)
-  abort "Template Git repository not found: #{repository}" unless File.directory?(File.join(repository, ".git"))
+  abort "Template Git repository not found: #{repository}" unless File.directory?(File.join(repository, '.git'))
 
   templates = SearchIndex.build(root, repository)
   abort "No valid templates found in #{root}" if templates.empty?
@@ -138,9 +178,9 @@ if $PROGRAM_NAME == __FILE__
   File.write(
     output,
     JSON.generate(
-      "generated_at" => Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
-      "count" => templates.length,
-      "templates" => templates
+      'generated_at' => Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ'),
+      'count' => templates.length,
+      'templates' => templates
     )
   )
   puts "Indexed #{templates.length} templates -> #{output}"

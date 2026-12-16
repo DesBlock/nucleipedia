@@ -1,6 +1,7 @@
 _site/
-src_templates/
-search.json
-vendor/
 .jekyll-cache/
 Gemfile.lock
+node_modules/
+search.json
+src_templates/
+vendor/

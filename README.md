@@ -21,6 +21,9 @@ filtering, and sorting.
 - 🔗 **Deep-linkable filter state** — filters are encoded in the URL query
   string (`?q=xss&severity=critical&tag=cve`), so filtered views are shareable.
 - 📄 **Source links** — every result links to its YAML file on GitHub.
+- 📋 **Expandable detail cards** — click a result to reveal the full
+  description, impact, remediation, classification, metadata, all references,
+  and the template's YAML settings and request blocks.
 - ♻️ **Always fresh** — a scheduled workflow re-syncs upstream templates daily.
 - ⚡ **Static & fast** — paginated rendering (100 items/page) keeps the DOM
   light even with ~9,000 templates.
@@ -157,6 +160,8 @@ Run through this after changing the index script or the front-end:
 
 - [ ] **Unit tests**: run `ruby test/search_index_test.rb` and
       `node test/app_sort_test.js`.
+- [ ] **Lint clean**: `npm run lint` (JS) and `bundle exec rubocop` (Ruby)
+      report no offenses.
 - [ ] **Index is generated**: run `make sync` and
       confirm `count` in `search.json` is in the thousands.
 - [ ] **Build succeeds locally**: `bundle exec jekyll build` exits 0 and
@@ -168,6 +173,8 @@ Run through this after changing the index script or the front-end:
 - [ ] **Date sorting**: switch between newest/oldest added; confirm the
       visible order changes.
 - [ ] **Tag chips** on results set the tag filter when clicked.
+- [ ] **Expandable cards**: clicking a template ID reveals its details
+      (impact, YAML settings, request blocks); clicking again collapses.
 - [ ] **Deep links**: copy the URL after filtering or sorting, paste into a fresh tab,
       and confirm the filters are restored.
 - [ ] **Result links**: a template ID opens the correct file on GitHub.
@@ -201,7 +208,7 @@ Make sure **Settings → Pages → Source** is set to **GitHub Actions**.
 | `bundle install` fails on native gems | Install build tools (`build-essential`, `ruby-dev`) or use a prebuilt Ruby (rbenv/rvm) |
 | `bundle install` fails with a `PermissionError` writing to `/var/lib/gems/...` | Gems are installing into a system directory you can't write to. Run `bundle config set --local path 'vendor/bundle'` (or just use the committed `.bundle/config`, which does this for you) and re-run `bundle install` |
 | Blank results page | Check the browser console for a `search.json` fetch error; with a non-empty `baseurl`, ensure you set it in `_config.yml` |
-| Slow first load | Expected — the index is a few MB uncompressed (gzipped it's much smaller). Consider trimming fields in the generator if needed |
+| Slow first load | Expected — the index is tens of MB uncompressed (gzipped it's much smaller). Consider trimming fields in the generator if needed |
 | A template is missing from the index | Look for a `warn` line during build naming the skipped file (invalid YAML) |
 
 ## Credits & license
