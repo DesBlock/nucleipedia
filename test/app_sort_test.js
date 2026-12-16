@@ -40,7 +40,7 @@ class Element {
     this.listeners[type] = callback;
   }
 
-  appendChild() {}
+  appendChild() { }
 
   insertAdjacentHTML(_position, html) {
     this.innerHTML += html;
@@ -116,6 +116,8 @@ function visibleIds(results) {
   assert.match(elements.results.innerHTML, /Released 2022-01-01</);
   assert.match(elements.results.innerHTML, /Released 2021-05-01</);
   assert.doesNotMatch(elements.results.innerHTML, /updated/);
+  // Templates without the flag show no Self-contained row at all.
+  assert.doesNotMatch(elements.results.innerHTML, /Self-contained/);
 
   elements.sort.value = "added-asc";
   elements.sort.listeners.change();
@@ -159,7 +161,7 @@ function visibleIds(results) {
   rich.classification = { "cvss-score": "9.8", "cve-id": "CVE-2023-0001" };
   rich.metadata = { verified: "true", vendor: "acme" };
   rich.refs = ["https://example.com/1", "https://example.com/2", "https://example.com/3",
-               "https://example.com/4", "https://example.com/5", "https://example.com/6"];
+    "https://example.com/4", "https://example.com/5", "https://example.com/6"];
   const richApp = await loadApp("", [rich]);
   const richHtml = richApp.elements.results.innerHTML;
   assert.match(richHtml, /Impact<\/span><span>Remote code execution possible\.</);
@@ -179,11 +181,29 @@ function visibleIds(results) {
   const cfgHtml = cfgApp.elements.results.innerHTML;
   assert.match(cfgHtml, /Template settings<\/span><pre class="yaml">variables:/);
   assert.match(cfgHtml, /Request blocks<\/span><pre class="yaml">http:/);
-  // "self-contained: no" row appears only when the flag is false.
-  assert.doesNotMatch(cfgHtml, /Self-contained/);
+  // The Self-contained row shows yes/no whenever the flag is set.
+  assert.match(cfgHtml, /Self-contained<\/span><span>yes</);
   cfg["self-contained"] = false;
   const notSelfContained = await loadApp("", [cfg]);
   assert.match(notSelfContained.elements.results.innerHTML, /Self-contained<\/span><span>no</);
+
+  // Detail fields join the search haystack: impact text and classification
+  // values (e.g. a cross-referenced CVE id) are findable.
+  const searchable = template("searchable", "2023-01-01T00:00:00Z");
+  searchable.impact = "Remote code execution possible.";
+  searchable.classification = { "cve-id": "CVE-2023-9999" };
+  const impactApp = await loadApp("?q=remote+code", [searchable]);
+  assert.deepEqual(visibleIds(impactApp.elements.results), ["searchable"]);
+  const cveApp = await loadApp("?q=cve-2023-9999", [searchable]);
+  assert.deepEqual(visibleIds(cveApp.elements.results), ["searchable"]);
+
+  // Tag chips beyond the 12-chip cap appear in the details Tags row.
+  const manyTags = template("many-tags", "2023-01-01T00:00:00Z");
+  manyTags.tags = Array.from({ length: 13 }, (_unused, i) => `tag-${i}`);
+  const tagsApp = await loadApp("", [manyTags]);
+  const tagsHtml = tagsApp.elements.results.innerHTML;
+  assert.equal([...tagsHtml.matchAll(/class="chip"/g)].length, 13);
+  assert.match(tagsHtml, /Tags<\/span><span class="tags"><button class="chip" data-tag="tag-12">tag-12<\/button>/);
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

@@ -43,8 +43,8 @@
     const sev = els.severity.value, tag = els.tag.value, type = els.type.value;
 
     filtered = all.filter((t) =>
-      (!sev  || t.severity.includes(sev)) &&
-      (!tag  || t.tags.includes(tag)) &&
+      (!sev || t.severity.includes(sev)) &&
+      (!tag || t.tags.includes(tag)) &&
       (!type || t.types.includes(type)) &&
       (!terms.length || terms.every((term) => t._h.includes(term)))
     );
@@ -63,7 +63,10 @@
 
   /* ---------- rendering ---------- */
 
-  const shortDesc = (s) => s.length > 240 ? s.slice(0, 240).trimEnd() + "…" : s;
+  const shortDesc = (s) => {
+    const chars = Array.from(s); // code points, not UTF-16 units: never split a surrogate pair
+    return chars.length > 240 ? chars.slice(0, 240).join("").trimEnd() + "…" : s;
+  };
 
   const chip = (g) => {
     const e = esc(g);
@@ -80,8 +83,7 @@
   const yamlRow = (label, value) => value ? row(label, `<pre class="yaml">${esc(value)}</pre>`) : "";
   const kvRows = (obj, label) => {
     const rows = Object.entries(obj || {}).map(([k, v]) =>
-      `<div class="kv-row"><span class="kv-key">${esc(k)}</span><span class="kv-val">${
-        Array.isArray(v) ? esc(v.join(", ")) : esc(v)
+      `<div class="kv-row"><span class="kv-key">${esc(k)}</span><span class="kv-val">${Array.isArray(v) ? esc(v.join(", ")) : esc(v)
       }</span></div>`).join("");
     return row(label, rows ? `<div class="kv">${rows}</div>` : "");
   };
@@ -92,8 +94,10 @@
       .join("");
     const chips = t.tags.map(chip);
     const tags = chips.slice(0, 12).join("");
-    const allTags = chips.join("");
+    const overflowTags = chips.slice(12).join("");
     const released = t.added_at ? ` · Released ${esc(fmtDate(t.added_at))}` : "";
+    const selfContained = t["self-contained"] == null
+      ? "" : `<span>${t["self-contained"] ? "yes" : "no"}</span>`;
     return `<li class="item">
       <div class="line1">
         <button class="toggle" aria-expanded="false" title="${esc(t.path)}">
@@ -109,14 +113,13 @@
         ${textRow("Description", t.desc)}
         ${textRow("Impact", t.impact)}
         ${textRow("Remediation", t.remediation)}
-        ${row("Tags", allTags ? `<span class="tags">${allTags}</span>` : "")}
+        ${row("Tags", overflowTags ? `<span class="tags">${overflowTags}</span>` : "")}
         ${row("References", t.refs.length ? `<span>${t.refs.map(refLink).join("<br>")}</span>` : "")}
         ${kvRows(t.classification, "Classification")}
         ${kvRows(t.metadata, "Metadata")}
-        ${row("Self-contained", t["self-contained"] === false ? "<span>no</span>" : "")}
+        ${row("Self-contained", selfContained)}
         ${yamlRow("Template settings", t["top-level"])}
         ${yamlRow("Request blocks", t["request-blocks"])}
-        ${row("Path", `<code>${esc(t.path)}</code>`)}
         <a class="gh-btn" href="${esc(t.url)}" target="_blank" rel="noopener">View on GitHub</a>
       </div>
     </li>`;
@@ -197,9 +200,12 @@
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then((data) => {
       all = (data.templates || []).map((t) => {
-        t._h = [t.id, t.name, t.author, t.tags.join(" "),
-                 t.severity.join(" "), t.types.join(" "), t.desc]
-               .join(" ").toLowerCase();
+        t._h = [t.id, t.name, t.author, t.tags.join(" "), t.severity.join(" "),
+        t.types.join(" "), t.desc, t.impact, t.remediation,
+        Object.values(t.classification || {}).join(" "),
+        Object.values(t.metadata || {}).join(" "),
+        t.refs.join(" ")]
+          .join(" ").toLowerCase();
         return t;
       });
       buildControls();

@@ -20,7 +20,8 @@ filtering, and sorting.
 - 🏷️ **Clickable tag chips** on every result to filter by that tag.
 - 🔗 **Deep-linkable filter state** — filters are encoded in the URL query
   string (`?q=xss&severity=critical&tag=cve`), so filtered views are shareable.
-- 📄 **Source links** — every result links to its YAML file on GitHub.
+- 📄 **Source links** — a "View on GitHub" button on every expanded card
+  links to its YAML file.
 - 📋 **Expandable detail cards** — click a result to reveal the full
   description, impact, remediation, classification, metadata, all references,
   and the template's YAML settings and request blocks.
@@ -96,6 +97,7 @@ generation, then removes it before Jekyll builds the Pages artifact.
 | Ruby | ≥ 2.7 (3.x recommended) | Use [rbenv](https://github.com/rbenv/rbenv) or [rvm](https://rvm.io) |
 | Bundler | any recent | `gem install bundler` |
 | Git | any recent | Used to clone upstream templates |
+| Node.js | any recent (LTS) | Only for the JS linter and front-end test (`npm install`) |
 
 On Debian/Ubuntu you may need `ruby-full ruby-dev build-essential` before
 `bundle install` will succeed.
@@ -106,6 +108,7 @@ On Debian/Ubuntu you may need `ruby-full ruby-dev build-essential` before
 git clone https://github.com/DesBlock/nucleipedia.git
 cd nucleipedia
 bundle install
+npm install   # only needed for `npm run lint` / the front-end test
 ```
 
 Gems install into `vendor/bundle` inside the repo (configured via the
@@ -158,10 +161,10 @@ upstream templates; Jekyll rebuilds on the next request in watch mode.
 
 Run through this after changing the index script or the front-end:
 
-- [ ] **Unit tests**: run `ruby test/search_index_test.rb` and
-      `node test/app_sort_test.js`.
-- [ ] **Lint clean**: `npm run lint` (JS) and `bundle exec rubocop` (Ruby)
-      report no offenses.
+- [ ] **Unit tests**: `make test` (runs `ruby test/search_index_test.rb`
+      and `node test/app_sort_test.js`).
+- [ ] **Lint clean**: `make lint` (runs `npm run lint` and
+      `bundle exec rubocop`) reports no offenses.
 - [ ] **Index is generated**: run `make sync` and
       confirm `count` in `search.json` is in the thousands.
 - [ ] **Build succeeds locally**: `bundle exec jekyll build` exits 0 and
@@ -177,7 +180,8 @@ Run through this after changing the index script or the front-end:
       (impact, YAML settings, request blocks); clicking again collapses.
 - [ ] **Deep links**: copy the URL after filtering or sorting, paste into a fresh tab,
       and confirm the filters are restored.
-- [ ] **Result links**: a template ID opens the correct file on GitHub.
+- [ ] **Result links**: the "View on GitHub" button in an expanded card
+      opens the correct file on GitHub.
 - [ ] **Pagination**: "Show more" loads the next 100 items and hides itself
       at the end of the list.
 - [ ] **baseurl**: if testing a project-page path, set

@@ -1,6 +1,10 @@
 {
+  "name": "nucleipedia",
+  "version": "0.1.0",
+  "private": true,
   "scripts": {
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node test/app_sort_test.js"
   },
   "devDependencies": {
     "eslint": "^9.39.5",

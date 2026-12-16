@@ -10,11 +10,14 @@ baseurl: "/nucleipedia"
 templates_repo: "https://github.com/projectdiscovery/nuclei-templates"
 
 exclude:
-  - src_templates      # raw YAML; only read by scripts/build_search_index.rb
-  - test
-  - upstream
+  - .jekyll-cache
+  - eslint.config.mjs
   - Gemfile
   - Gemfile.lock
-  - vendor
   - Makefile
-  - .jekyll-cache
+  - package-lock.json
+  - package.json # JS tooling; not part of the site
+  - src_templates # raw YAML; only read by scripts/build_search_index.rb
+  - test
+  - upstream
+  - vendor

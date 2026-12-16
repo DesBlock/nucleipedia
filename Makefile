@@ -11,3 +11,11 @@ sync:
 serve: sync
 	bundle install
 	bundle exec jekyll serve
+
+lint:
+	npx eslint .
+	bundle exec rubocop
+
+test:
+	node test/app_sort_test.js
+	bundle exec ruby test/search_index_test.rb

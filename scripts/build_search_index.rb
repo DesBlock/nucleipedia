@@ -2,13 +2,14 @@
 
 require 'json'
 require 'open3'
+require 'time'
 require 'yaml'
 
 module SearchIndex
   class HistoryLookupError < StandardError; end
 
   REQUEST_TYPES = %w[
-    http dns network tcp ssl headless file websocket code fuzz
+    http dns network tcp ssl headless file websocket code javascript
   ].freeze
   TEMPLATE_REPO = 'https://github.com/projectdiscovery/nuclei-templates'
 
@@ -48,7 +49,14 @@ module SearchIndex
     )
     raise HistoryLookupError, "git log failed: #{error.strip}" unless status.success?
 
-    output.lines.map(&:strip).reject(&:empty?).first
+    dates = output.lines.map(&:strip).reject(&:empty?)
+    dates.empty? ? nil : utc_iso(dates.first)
+  end
+
+  # Git's %cI emits each commit's local time with its offset (+05:30, Z, ...),
+  # which sorts incorrectly as strings; normalize every date to UTC.
+  def utc_iso(time_string)
+    Time.parse(time_string).utc.strftime('%Y-%m-%dT%H:%M:%SZ')
   end
 
   # Bulk path => addition-date map for the whole upstream repository.
@@ -69,7 +77,7 @@ module SearchIndex
     commit_date = nil
     output.each_line do |line|
       if line.start_with?("commit\t")
-        commit_date = line.chomp.split("\t", 2).last
+        commit_date = utc_iso(line.chomp.split("\t", 2).last)
         next
       end
 
@@ -135,7 +143,7 @@ module SearchIndex
   def yaml_section(hash)
     return '' if hash.empty?
 
-    YAML.dump(hash)
+    YAML.dump(hash).sub(/\A---\n/, '').chomp
   end
 
   # Stringify YAML mappings (e.g. classification, metadata) into a flat,

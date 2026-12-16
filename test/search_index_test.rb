@@ -46,6 +46,23 @@ class SearchIndexTest < Minitest::Test
     refute template.key?('updated_at')
   end
 
+  def test_build_normalizes_commit_dates_to_utc
+    template_path = File.join(@repository, 'http', 'offset.yaml')
+    FileUtils.mkdir_p(File.dirname(template_path))
+    File.write(template_path, template_yaml)
+    # 17:30 at +05:30 is 12:00 UTC; %cI keeps the committer's local offset,
+    # so the index must normalize it or string sorting interleaves offsets.
+    commit('2024-01-10T17:30:00+05:30', 'add template')
+
+    indexed_path = File.join(@templates, 'http', 'offset.yaml')
+    FileUtils.mkdir_p(File.dirname(indexed_path))
+    FileUtils.cp(template_path, indexed_path)
+
+    template = SearchIndex.build(@templates, @repository).first
+
+    assert_equal '2024-01-10T12:00:00Z', template['added_at']
+  end
+
   def test_missing_bulk_history_falls_back_and_skips_only_templates_without_history
     tracked_path = File.join(@repository, 'http', 'tracked.yaml')
     FileUtils.mkdir_p(File.dirname(tracked_path))
@@ -93,8 +110,30 @@ class SearchIndexTest < Minitest::Test
     assert_equal true, template['self-contained']
     assert_includes template['top-level'], 'usernames'
     assert_includes template['top-level'], '- admin'
+    # No YAML document header or trailing blank line in the serialized sections.
+    refute_match(/\A---/, template['top-level'])
+    refute template['top-level'].end_with?("\n\n")
     assert_match(/path:/, template['request-blocks'])
     assert_includes template['request-blocks'], 'welcome admin'
+  end
+
+  def test_parse_indexes_javascript_request_blocks
+    index_path = write_template('javascript/engine.yaml', <<~YAML)
+      id: js-template
+      info:
+        name: JavaScript template
+      javascript:
+        - engine: duktape
+          inline: |
+            function main() { }
+    YAML
+
+    template = SearchIndex.parse(@templates, index_path)
+
+    assert_equal ['javascript'], template['types']
+    assert_match(/engine: duktape/, template['request-blocks'])
+    # javascript is a request type, so it never lands in the settings YAML.
+    refute_includes template['top-level'], 'javascript'
   end
 
   def test_parse_indexes_request_blocks_for_protocol_templates

@@ -1,5 +1,7 @@
 AllCops:
   NewCops: enable
+  # The vendored jekyll config suggests rubocop-minitest et al; we don't use them.
+  SuggestExtensions: false
   Exclude:
     - "_site/**/*"
     - "vendor/**/*"
