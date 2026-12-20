@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "0 6 * * *"   # refresh templates daily
+    - cron: "0 6 * * *" # refresh templates daily
   workflow_dispatch:
 
 permissions:
@@ -29,20 +29,20 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Sync nuclei-templates
-        run: |
-          set -e
-          git clone https://github.com/projectdiscovery/nuclei-templates.git upstream
-          mkdir -p src_templates
-          # copy only the template category directories (skip .git*, top-level files)
-          find upstream -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec cp -r {} src_templates/ \;
-          echo "Indexed source tree:" && du -sh src_templates
+      # Mutable-cache pattern: each run saves the refreshed checkout under a
+      # unique key and restores the most recent entry, so old copies expire
+      # via LRU while the cache always reflects the last successful run.
+      - name: Cache upstream checkout
+        uses: actions/cache@v4
+        with:
+          path: upstream
+          key: upstream-${{ github.run_id }}
+          restore-keys: upstream-
 
-      - name: Generate search index
-        run: ruby scripts/build_search_index.rb src_templates search.json upstream
-
-      - name: Remove upstream checkout
-        run: rm -rf upstream
+      # make sync owns the whole upstream contract: pull on a cache hit,
+      # clone on a miss, then rebuild search.json from the checkout.
+      - name: Sync templates & generate search index
+        run: make sync
 
       - name: Build with Jekyll
         uses: actions/jekyll-build-pages@v1

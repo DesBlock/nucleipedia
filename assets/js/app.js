@@ -68,15 +68,14 @@
     return chars.length > 240 ? chars.slice(0, 240).join("").trimEnd() + "…" : s;
   };
 
+  const anchor = (href, label, attrs = "") =>
+    `<a href="${esc(href)}" target="_blank" rel="noopener"${attrs}>${esc(label)}</a>`;
   const chip = (g) => {
     const e = esc(g);
     return `<button class="chip" data-tag="${e}">${e}</button>`;
   };
-  const refLink = (r) => {
-    const e = esc(r);
-    return /^https?:\/\//i.test(r)
-      ? `<a href="${e}" target="_blank" rel="noopener">${e}</a>` : e;
-  };
+  const refLink = (r) =>
+    /^https?:\/\//i.test(r) ? anchor(r, r) : esc(r);
   const row = (label, content) => content
     ? `<div class="detail-row"><span class="detail-label">${label}</span>${content}</div>` : "";
   const textRow = (label, value) => value ? row(label, `<span>${esc(value)}</span>`) : "";
@@ -96,6 +95,9 @@
     const tags = chips.slice(0, 12).join("");
     const overflowTags = chips.slice(12).join("");
     const released = t.added_at ? ` · Released ${esc(fmtDate(t.added_at))}` : "";
+    const firstRelease = t.first_release && t.first_release_url
+      ? ` (${anchor(t.first_release_url, t.first_release)})`
+      : "";
     const selfContained = t["self-contained"] == null
       ? "" : `<span>${t["self-contained"] ? "yes" : "no"}</span>`;
     return `<li class="item">
@@ -106,7 +108,7 @@
         ${badges}
       </div>
       ${t.name ? `<div class="name">${esc(t.name)}</div>` : ""}
-      <div class="meta">${esc(t.author)}${t.types.length ? " · " + esc(t.types.join(", ")) : ""}${released}</div>
+      <div class="meta">${esc(t.author)}${t.types.length ? " · " + esc(t.types.join(", ")) : ""}${released}${firstRelease}</div>
       ${t.desc ? `<div class="desc" title="${esc(t.desc)}">${esc(shortDesc(t.desc))}</div>` : ""}
       ${tags ? `<div class="tags">${tags}</div>` : ""}
       <div class="details">
@@ -120,7 +122,7 @@
         ${row("Self-contained", selfContained)}
         ${yamlRow("Template settings", t["top-level"])}
         ${yamlRow("Request blocks", t["request-blocks"])}
-        <a class="gh-btn" href="${esc(t.url)}" target="_blank" rel="noopener">View on GitHub</a>
+        ${anchor(t.url, "View on GitHub", ' class="gh-btn"')}
       </div>
     </li>`;
   }
@@ -204,7 +206,7 @@
         t.types.join(" "), t.desc, t.impact, t.remediation,
         Object.values(t.classification || {}).join(" "),
         Object.values(t.metadata || {}).join(" "),
-        t.refs.join(" ")]
+        t.refs.join(" "), t.first_release || ""]
           .join(" ").toLowerCase();
         return t;
       });

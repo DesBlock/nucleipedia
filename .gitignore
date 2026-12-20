@@ -3,5 +3,5 @@ _site/
 Gemfile.lock
 node_modules/
 search.json
-src_templates/
+upstream/
 vendor/

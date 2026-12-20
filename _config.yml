@@ -16,8 +16,8 @@ exclude:
   - Gemfile.lock
   - Makefile
   - package-lock.json
-  - package.json # JS tooling; not part of the site
-  - src_templates # raw YAML; only read by scripts/build_search_index.rb
+  - package.json
+  - scripts
   - test
   - upstream
   - vendor

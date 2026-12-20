@@ -1,12 +1,16 @@
 TEMPLATES_REPO := https://github.com/projectdiscovery/nuclei-templates.git
 
+.PHONY: sync serve lint test
+
+# rev-parse (not -d) so a half-finished clone self-heals instead of hanging.
 sync:
-	rm -rf src_templates upstream
-	git clone $(TEMPLATES_REPO) upstream
-	mkdir -p src_templates
-	find upstream -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec cp -r {} src_templates/ \;
-	ruby scripts/build_search_index.rb src_templates search.json upstream
-	rm -rf upstream
+	if git -C upstream rev-parse --git-dir >/dev/null 2>&1; then \
+		git -C upstream pull --ff-only; \
+	else \
+		rm -rf upstream; \
+		git clone $(TEMPLATES_REPO) upstream; \
+	fi
+	ruby scripts/build_search_index.rb upstream search.json
 
 serve: sync
 	bundle install

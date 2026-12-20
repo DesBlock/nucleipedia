@@ -1,44 +1,47 @@
 # Nucleipedia
 
-Live Site: https://desblock.github.io/nucleipedia/
+Live Site: <https://desblock.github.io/nucleipedia/>
 
 Interactive Nuclei Template Browser that displays, searches, and filters
 [ProjectDiscovery's nuclei-templates](https://github.com/projectdiscovery/nuclei-templates),
 built with [Jekyll](https://jekyllrb.com) and hosted on GitHub Pages.
 
-The site is fully static — there is no backend. A Ruby build script parses
-nuclei templates and their Git dates into a single JSON index, and a small
-vanilla-JS app fetches that index in the browser to provide instant search,
+The site is fully static. A Ruby build script parses nuclei templates and their
+Git history (addition dates, first release tags) into a single JSON index, and
+a small vanilla-JS app fetches that index in the browser to provide search,
 filtering, and sorting.
 
 ## Features
 
-- 🔍 **Instant full-text search** across template ID, name, author, tags,
+- **Full-text search** across template ID, name, author, tags,
   severity, protocol type, and description (multi-term, debounced).
-- 🎛️ **Faceted filters** for severity, tag, and protocol (http, dns, network,
+- **Faceted filters** for severity, tag, and protocol (http, dns, network,
   tcp, ssl, headless, file, websocket).
-- 📅 **Date sorting** by original addition date (newest or oldest first),
+- **Date sorting** by original addition date (newest or oldest first),
   with newest-added templates shown first by default.
-- 🏷️ **Clickable tag chips** on every result to filter by that tag.
-- 🔗 **Deep-linkable filter state** — filters are encoded in the URL query
+- **First-release tagging** — cards link the upstream nuclei-templates
+  release that first shipped the template (rename-aware: moved templates keep
+  their original release); templates added after the newest release show no
+  link until that release is tagged.
+- **Clickable tag chips** on every result to filter by that tag.
+- **Deep-linkable filter state** — filters are encoded in the URL query
   string (`?q=xss&severity=critical&tag=cve`), so filtered views are shareable.
-- 📄 **Source links** — a "View on GitHub" button on every expanded card
+- **Source links** — a "View on GitHub" button on every expanded card
   links to its YAML file.
-- 📋 **Expandable detail cards** — click a result to reveal the full
+- **Expandable detail cards** — click a result to reveal the full
   description, impact, remediation, classification, metadata, all references,
   and the template's YAML settings and request blocks.
-- ♻️ **Always fresh** — a scheduled workflow re-syncs upstream templates daily.
-- ⚡ **Static & fast** — paginated rendering (100 items/page) keeps the DOM
-  light even with ~9,000 templates.
+- **Always fresh** — a scheduled workflow re-syncs upstream templates daily.
+- **Static & fast** — paginated rendering (100 items/page) keeps the DOM
+  light even with ~15,000 templates.
 
 ## How it works
 
 ```mermaid
 flowchart TD
     subgraph CI["GitHub Actions — on push, daily cron, or manual"]
-        A[Checkout site repo] --> B["git clone<br/>projectdiscovery/nuclei-templates"]
-        B --> C["src_templates/<br/>(template category YAML files)"]
-        C --> D["scripts/build_search_index.rb<br/>parse YAML → normalize → JSON"]
+        A[Checkout site repo] --> B["Cached upstream checkout<br/>clone or git pull<br/>projectdiscovery/nuclei-templates"]
+        B --> D["scripts/build_search_index.rb<br/>parse YAML + Git history → normalize → JSON"]
         D --> E["search.json"]
         E --> F["Jekyll build<br/>(actions/jekyll-build-pages)"]
         F --> G["_site/search.json<br/>(single-page JSON index)"]
@@ -56,8 +59,10 @@ flowchart TD
 
 In short:
 
-1. **Sync** — the upstream checkout provides template directories copied into
-   `src_templates/` (git-ignored). Date indexing requires the full Git history.
+1. **Sync** — the upstream checkout (git-ignored) is the single source of
+   templates. The workflow caches it between runs and refreshes it with
+   `git pull`, cloning only on a cache miss; `make sync` reuses it locally the
+   same way. Date indexing requires the full Git history.
 2. **Index** — `scripts/build_search_index.rb` reads every `*.yaml` file,
    extracts `id`, `info` fields, request-type blocks, and rename-aware original
    addition dates from upstream Git history, and writes `search.json`.
@@ -69,8 +74,8 @@ In short:
 
 The index is generated explicitly before Jekyll runs, so it is included in
 the Pages artifact even when the Pages Jekyll environment skips custom plugins.
-The workflow retains the full-history upstream checkout through index
-generation, then removes it before Jekyll builds the Pages artifact.
+The full-history upstream checkout is kept afterwards (it is Jekyll-excluded
+and cached between CI runs), so re-syncs only pull the delta.
 
 ## Repository layout
 
@@ -87,7 +92,7 @@ generation, then removes it before Jekyll builds the Pages artifact.
 │   └── js/app.js                     # client-side search & filter logic
 ├── Gemfile                           # local dev dependencies
 ├── Makefile                          # local dev helpers
-└── src_templates/                    # synced YAML (git-ignored)
+└── upstream/                         # nuclei-templates checkout (git-ignored)
 ```
 
 ## Running locally
@@ -98,7 +103,7 @@ generation, then removes it before Jekyll builds the Pages artifact.
 | ------ | --------- | ------- |
 | Ruby | ≥ 2.7 (3.x recommended) | Use [rbenv](https://github.com/rbenv/rbenv) or [rvm](https://rvm.io) |
 | Bundler | any recent | `gem install bundler` |
-| Git | any recent | Used to clone upstream templates |
+| Git | any recent | Used to clone/pull the upstream templates checkout |
 | Node.js | any recent (LTS) | Only for the JS linter and front-end test (`npm install`) |
 
 On Debian/Ubuntu you may need `ruby-full ruby-dev build-essential` before
@@ -118,22 +123,23 @@ committed `.bundle/config`), so no root/sudo is needed.
 
 ### Run the dev server
 
-The easiest way — sync templates and serve in one step:
+Sync templates and serve in one step:
 
 ```bash
 make serve
 ```
 
 The first `make serve` clones the full nuclei-templates repository (a few
-hundred MB, with Git history), so it can take a while. Afterwards it's fast.
+hundred MB, with Git history), so it can take a while. Afterwards re-syncs
+only `git pull` the delta and stays fast.
 
 Then open <http://localhost:4000>.
 
 The Makefile also exposes the sync and serve steps individually:
 
 ```bash
-make sync                    # clone nuclei-templates, build search.json, then
-                             # run bundle install + jekyll serve (Makefile target)
+make sync                    # clone (or pull) upstream, rebuild search.json
+                             # from the upstream checkout
 bundle install               # only needed once (or after Gemfile changes)
 bundle exec jekyll serve     # serve without re-syncing templates
 ```
@@ -148,8 +154,9 @@ bundle exec jekyll serve --livereload          # auto-refresh on edits
 bundle exec jekyll serve --drafts --port 4001 # if you add drafts
 ```
 
-Because `src_templates/` is just data, re-running `make sync` picks up new
-upstream templates; Jekyll rebuilds on the next request in watch mode.
+Because the index is generated straight from the `upstream/` checkout,
+re-running `make sync` pulls new upstream templates; Jekyll rebuilds on the
+next request in watch mode.
 
 ### Local development workflow
 
@@ -184,13 +191,16 @@ Run through this after changing the index script or the front-end:
       and confirm the filters are restored.
 - [ ] **Result links**: the "View on GitHub" button in an expanded card
       opens the correct file on GitHub.
+- [ ] **Release links**: the release link on a card opens the upstream tag
+      that first shipped the template; a template added after the newest tag
+      shows no link.
 - [ ] **Pagination**: "Show more" loads the next 100 items and hides itself
       at the end of the list.
 - [ ] **baseurl**: if testing a project-page path, set
       `baseurl: "/REPO-NAME"` in `_config.yml` and confirm `search.json`
       and assets still resolve under the sub-path.
 - [ ] **Malformed YAML resilience**: drop a garbage file into
-      `src_templates/http/`, run the index script — it should warn and skip
+      `upstream/http/`, run the index script — it should warn and skip
       the file, not fail. Remove the file afterwards.
 
 ## Configuration
@@ -210,11 +220,11 @@ Make sure **Settings → Pages → Source** is set to **GitHub Actions**.
 
 | Symptom | Fix |
 | --------- | ----- |
-| `search.json` 404s in production | Check that the **Generate search index** workflow step succeeded and that Pages source is **GitHub Actions** |
+| `search.json` 404s in production | Check that the **Sync templates & generate search index** workflow step succeeded and that Pages source is **GitHub Actions** |
 | `bundle install` fails on native gems | Install build tools (`build-essential`, `ruby-dev`) or use a prebuilt Ruby (rbenv/rvm) |
 | `bundle install` fails with a `PermissionError` writing to `/var/lib/gems/...` | Gems are installing into a system directory you can't write to. Run `bundle config set --local path 'vendor/bundle'` (or just use the committed `.bundle/config`, which does this for you) and re-run `bundle install` |
 | Blank results page | Check the browser console for a `search.json` fetch error; with a non-empty `baseurl`, ensure you set it in `_config.yml` |
-| Slow first load | Expected — the index is tens of MB uncompressed (gzipped it's much smaller). Consider trimming fields in the generator if needed |
+| Slow first load | The index is tens of MB uncompressed (gzipped it's much smaller). Consider trimming fields in the generator if needed |
 | A template is missing from the index | Look for a `warn` line during build naming the skipped file (invalid YAML) |
 
 ## Credits & license

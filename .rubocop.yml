@@ -4,10 +4,9 @@ AllCops:
   SuggestExtensions: false
   Exclude:
     - "_site/**/*"
-    - "vendor/**/*"
-    - "src_templates/**/*"
     - "node_modules/**/*"
     - "upstream/**/*"
+    - "vendor/**/*"
 
 Style/Documentation:
   Enabled: false

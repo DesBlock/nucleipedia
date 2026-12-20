@@ -116,8 +116,21 @@ function visibleIds(results) {
   assert.match(elements.results.innerHTML, /Released 2022-01-01</);
   assert.match(elements.results.innerHTML, /Released 2021-05-01</);
   assert.doesNotMatch(elements.results.innerHTML, /updated/);
+  // Templates without a first release show no release link.
+  assert.doesNotMatch(elements.results.innerHTML, /releases\/tag/);
   // Templates without the flag show no Self-contained row at all.
   assert.doesNotMatch(elements.results.innerHTML, /Self-contained/);
+
+  // A first-release tag renders next to the date as a link to the upstream
+  // release, and joins the search haystack.
+  const tagged = template("tagged", "2023-03-01T00:00:00Z");
+  tagged.first_release = "v8.2.1";
+  tagged.first_release_url = "https://github.com/projectdiscovery/nuclei-templates/releases/tag/v8.2.1";
+  const taggedApp = await loadApp("", [tagged]);
+  const taggedHtml = taggedApp.elements.results.innerHTML;
+  assert.match(taggedHtml, /Released 2023-03-01 \(<a href="https:\/\/github\.com\/projectdiscovery\/nuclei-templates\/releases\/tag\/v8\.2\.1" target="_blank" rel="noopener">v8\.2\.1<\/a>\)/);
+  const releaseSearch = await loadApp("?q=v8.2.1", [tagged]);
+  assert.deepEqual(visibleIds(releaseSearch.elements.results), ["tagged"]);
 
   elements.sort.value = "added-asc";
   elements.sort.listeners.change();

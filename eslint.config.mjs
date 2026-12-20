@@ -10,7 +10,7 @@ const sharedRules = {
 
 export default [
   {
-    ignores: ["_site/**", "node_modules/**", "vendor/**", "src_templates/**"],
+    ignores: ["_site/**", "node_modules/**", "vendor/**", "upstream/**"],
   },
   {
     files: ["assets/js/**/*.js"],
