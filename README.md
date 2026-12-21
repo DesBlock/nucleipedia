@@ -91,7 +91,11 @@ and cached between CI runs), so re-syncs only pull the delta.
 │   ├── css/style.css
 │   └── js/app.js                     # client-side search & filter logic
 ├── Gemfile                           # local dev dependencies
+├── Gemfile.lock                      # pinned gem versions
 ├── Makefile                          # local dev helpers
+├── Dockerfile                        # container build + static serve
+├── docker-compose.yml                # builds the image, publishes port 4000
+├── .dockerignore                     # keeps the build context small
 └── upstream/                         # nuclei-templates checkout (git-ignored)
 ```
 
@@ -157,6 +161,33 @@ bundle exec jekyll serve --drafts --port 4001 # if you add drafts
 Because the index is generated straight from the `upstream/` checkout,
 re-running `make sync` pulls new upstream templates; Jekyll rebuilds on the
 next request in watch mode.
+
+### Run with Docker
+
+Build and serve the site in a container. Your host needs only Docker —
+no Ruby or Node installation. Stop a running `make serve` first; both
+serve on port 4000.
+
+1. Build the image and start the site:
+
+   ```bash
+   docker compose up --build
+   ```
+
+   A Ruby build stage runs `make sync` and `jekyll build`; a Node stage
+   serves the static output on port 4000. The first build clones the
+   nuclei-templates repository; later builds reuse the cached clone.
+
+2. Verify the site: open <http://localhost:4000>. The search and filter
+   controls populate from the generated index.
+
+New templates arrive only when you rebuild the image. By default a
+rebuild reuses the cached clone and never pulls; set `REFRESH` to re-run
+`make sync` and pull the delta:
+
+```bash
+REFRESH=$(date +%s) docker compose up --build
+```
 
 ### Local development workflow
 

@@ -1,0 +1,10 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        # Bump (or set REFRESH in the environment) to re-run make sync
+        # against the cached clone and pick up new upstream templates.
+        REFRESH: ${REFRESH:-0}
+    ports:
+      - "4000:4000"
