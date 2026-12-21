@@ -1,0 +1,16 @@
+.git
+.github
+.claude
+.bundle
+.jekyll-cache
+.rubocop.yml
+eslint.config.mjs
+node_modules
+package.json
+package-lock.json
+vendor
+test
+_site
+upstream
+search.json
+dbg-*

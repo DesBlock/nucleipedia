@@ -51,7 +51,7 @@ jobs:
           destination: ./_site
 
       - name: Verify published search index
-        run: ruby -rjson -e 'index = JSON.parse(File.read("_site/search.json")); abort "Search index is empty or incomplete" unless index["count"].positive? && index["templates"].length == index["count"]'
+        run: ruby -rjson -e 'index = JSON.parse(File.read("_site/search.json")); count = index["count"].to_i; abort "Search index is empty or incomplete" unless count.positive? && index["templates"].to_a.length == count'
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

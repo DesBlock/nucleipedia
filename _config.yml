@@ -10,6 +10,9 @@ baseurl: "/nucleipedia"
 templates_repo: "https://github.com/projectdiscovery/nuclei-templates"
 
 exclude:
+  - .dockerignore
+  - docker-compose.yml
+  - Dockerfile
   - .jekyll-cache
   - eslint.config.mjs
   - Gemfile
