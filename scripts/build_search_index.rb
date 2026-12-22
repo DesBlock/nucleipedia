@@ -37,9 +37,10 @@ module SearchIndex
     output
   end
 
-  def build(repository, history: nil)
+  def build(repository, history: nil, tags: nil)
     history ||= GitHistory.template_history(repository)
-    releases = Releases.first_release_map(repository, history)
+    tags ||= Releases.release_order(repository)
+    releases = Releases.first_release_map(repository, history, tags)
 
     Dir[File.join(repository, '**', '*.{yaml,yml}')].sort.filter_map do |path|
       template = parse(repository, path)
@@ -61,7 +62,7 @@ module SearchIndex
       template.merge(
         'added_at' => added_at,
         'first_release' => release,
-        'first_release_url' => release && "#{TEMPLATE_REPO}/releases/tag/#{release}"
+        'first_release_url' => Releases.tag_url(release)
       )
     end
   end
@@ -243,8 +244,7 @@ module SearchIndex
     # appeared in a tagged tree (renamed within one release cycle, or before
     # the first release) the first tag carrying the current path is used;
     # re-added paths resolve through their re-addition commit.
-    def first_release_map(repository, history)
-      tags = release_order(repository)
+    def first_release_map(repository, history, tags)
       return {} if tags.empty?
 
       path_tags = path_release_index(repository, tags)
@@ -310,6 +310,37 @@ module SearchIndex
       results
     end
 
+    # GitHub releases URL for a tag, or nil when there is no tag.
+    def tag_url(tag)
+      tag && "#{TEMPLATE_REPO}/releases/tag/#{tag}"
+    end
+
+    # Release tags that shipped at least one template, newest first: the
+    # option list for the client-side release filter. Takes the tag list
+    # from release_order (oldest-first, hence the reverse) instead of
+    # re-reading it; tags whose tree never introduced a template are left
+    # out.
+    def shipped(tags, templates)
+      shipped = templates.filter_map { |template| template['first_release'] }.to_set
+      tags.select { |tag| shipped.include?(tag) }.reverse
+    end
+
+    # Top-level release keys for search.json: the newest release that
+    # shipped at least one template, that release's URL, and every shipped
+    # release newest first (the release filter's option list). Deriving
+    # "latest" from the shipped list — not the raw tag list — keeps the
+    # summary row and the dropdown naming the same release even when the
+    # newest tag ships nothing (upstream carries such tags).
+    def summary_keys(tags, templates)
+      releases = shipped(tags, templates)
+      latest = releases.first
+      {
+        'latest_release' => latest,
+        'latest_release_url' => tag_url(latest),
+        'releases' => releases
+      }
+    end
+
     # Release tags in order. Git's own v:refname sort misplaces tags without
     # the leading "v" (upstream carries a stray "10.2.4"), so compare numeric
     # version segments here and break ties by tag name.
@@ -351,7 +382,9 @@ if $PROGRAM_NAME == __FILE__
   abort "Template directory not found: #{root}" unless File.directory?(root)
   abort "Template Git repository not found: #{root}" unless File.directory?(File.join(root, '.git'))
 
-  templates = SearchIndex.build(root)
+  # One tag listing feeds the build and the top-level release keys below.
+  tags = SearchIndex::Releases.release_order(root)
+  templates = SearchIndex.build(root, tags: tags)
   abort "No valid templates found in #{root}" if templates.empty?
 
   File.write(
@@ -359,6 +392,7 @@ if $PROGRAM_NAME == __FILE__
     JSON.generate(
       'generated_at' => Time.now.utc.strftime('%Y-%m-%dT%H:%M:%SZ'),
       'count' => templates.length,
+      **SearchIndex::Releases.summary_keys(tags, templates),
       'templates' => templates
     )
   )

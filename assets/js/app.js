@@ -10,14 +10,18 @@
     critical: "sev-critical", high: "sev-high", medium: "sev-medium",
     low: "sev-low", info: "sev-info",
   };
+  // Select value matching templates whose first_release is still unset.
+  const NO_RELEASE = "none";
 
   const els = {
     q: document.getElementById("q"),
     severity: document.getElementById("severity"),
     tag: document.getElementById("tag"),
     type: document.getElementById("type"),
+    release: document.getElementById("release"),
     sort: document.getElementById("sort"),
     stats: document.getElementById("stats"),
+    summary: document.getElementById("summary"),
     results: document.getElementById("results"),
     more: document.getElementById("more"),
     empty: document.getElementById("empty"),
@@ -41,11 +45,13 @@
   function applyFilters() {
     const terms = els.q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const sev = els.severity.value, tag = els.tag.value, type = els.type.value;
+    const rel = els.release.value;
 
     filtered = all.filter((t) =>
       (!sev || t.severity.includes(sev)) &&
       (!tag || t.tags.includes(tag)) &&
       (!type || t.types.includes(type)) &&
+      (!rel || (t.first_release || NO_RELEASE) === rel) &&
       (!terms.length || terms.every((term) => t._h.includes(term)))
     );
     const direction = SORT_DIRECTIONS[els.sort.value] ?? SORT_DIRECTIONS[DEFAULT_SORT];
@@ -140,27 +146,57 @@
       `${filtered.length.toLocaleString()} / ${all.length.toLocaleString()} templates`;
   }
 
+  // Index-wide summary row: total templates, those first shipped in the
+  // newest release, and those committed since (no release tag yet). The
+  // release figures come from buildControls' single counting pass.
+  function updateSummary(data, releaseStats) {
+    const parts = [`${all.length.toLocaleString()} templates total`];
+    if (data.latest_release && data.latest_release_url) {
+      const released = releaseStats.releaseCount[data.latest_release] || 0;
+      parts.push(`${released.toLocaleString()} added in ${anchor(data.latest_release_url, data.latest_release)}`);
+    }
+    parts.push(`${releaseStats.unreleased.toLocaleString()} unreleased`);
+    els.summary.innerHTML = parts.join(" · ");
+    els.summary.hidden = false;
+  }
+
   /* ---------- controls ---------- */
 
+  // Entries are [value, count] or [value, count, label] when the label
+  // differs from the value (e.g. the unreleased bucket).
   function fillSelect(sel, entries) {
-    for (const [value, count] of entries) {
+    for (const [value, count, label = value] of entries) {
       const opt = document.createElement("option");
       opt.value = value;
-      opt.textContent = `${value} (${count.toLocaleString()})`;
+      opt.textContent = `${label} (${count.toLocaleString()})`;
       sel.appendChild(opt);
     }
   }
 
-  function buildControls() {
-    const sevCount = {}, tagCount = {}, typeCount = {};
+  function buildControls(data) {
+    const sevCount = {}, tagCount = {}, typeCount = {}, releaseCount = {};
+    let unreleased = 0;
     for (const t of all) {
       t.severity.forEach((s) => (sevCount[s] = (sevCount[s] || 0) + 1));
       t.tags.forEach((g) => (tagCount[g] = (tagCount[g] || 0) + 1));
       t.types.forEach((k) => (typeCount[k] = (typeCount[k] || 0) + 1));
+      if (t.first_release) releaseCount[t.first_release] = (releaseCount[t.first_release] || 0) + 1;
+      else unreleased++;
     }
     fillSelect(els.severity, SEV_ORDER.filter((s) => sevCount[s]).map((s) => [s, sevCount[s]]));
     fillSelect(els.tag, Object.entries(tagCount).sort((a, b) => b[1] - a[1]).slice(0, 80));
     fillSelect(els.type, Object.entries(typeCount).sort());
+    // Release options: the unreleased bucket first (templates committed
+    // after the newest tag), then every shipped release in the builder's
+    // newest-first order, counted by the pass above. The "All releases"
+    // option ships in the HTML. The bucket appears only while templates
+    // exist outside every tag; a fully-released index has nothing to
+    // filter there.
+    fillSelect(els.release, [
+      ...(unreleased ? [[NO_RELEASE, unreleased, "Unreleased"]] : []),
+      ...(data.releases || []).map((tag) => [tag, releaseCount[tag]]),
+    ]);
+    return { releaseCount, unreleased };
   }
 
   function syncUrl() {
@@ -169,6 +205,7 @@
     if (els.severity.value) p.set("severity", els.severity.value);
     if (els.tag.value) p.set("tag", els.tag.value);
     if (els.type.value) p.set("type", els.type.value);
+    if (els.release.value) p.set("release", els.release.value);
     if (els.sort.value !== DEFAULT_SORT) p.set("sort", els.sort.value);
     const qs = p.toString();
     history.replaceState(null, "", location.pathname + (qs ? "?" + qs : ""));
@@ -177,7 +214,7 @@
   /* ---------- events ---------- */
 
   els.q.addEventListener("input", debounce(applyFilters, 150));
-  [els.severity, els.tag, els.type, els.sort].forEach((sel) =>
+  [els.severity, els.tag, els.type, els.release, els.sort].forEach((sel) =>
     sel.addEventListener("change", applyFilters));
   els.more.addEventListener("click", renderMore);
 
@@ -210,7 +247,8 @@
           .join(" ").toLowerCase();
         return t;
       });
-      buildControls();
+      const releaseStats = buildControls(data);
+      updateSummary(data, releaseStats);
 
       // prefill filters and sorting from the URL
       const p = new URLSearchParams(location.search);
@@ -218,6 +256,7 @@
       els.severity.value = p.get("severity") || "";
       els.tag.value = p.get("tag") || "";
       els.type.value = p.get("type") || "";
+      els.release.value = p.get("release") || "";
       const sort = p.get("sort");
       els.sort.value = Object.hasOwn(SORT_DIRECTIONS, sort) ? sort : DEFAULT_SORT;
 
