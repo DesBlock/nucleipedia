@@ -343,6 +343,76 @@ class FirstReleaseTest < Minitest::Test
                    'http/c.yaml' => 'v1.2.0' }, by_path)
   end
 
+  def test_summary_keys_lead_with_the_newest_shipped_release
+    write_in_repo('http/a.yaml', template_yaml)
+    commit('2024-01-10T12:00:00Z', 'add a')
+    tag('9.9.9') # plain string tag order would rank 9.9.9 above 10.0.0
+
+    write_in_repo('http/b.yaml', template_yaml.sub('test-template', 'b-template'))
+    commit('2024-02-10T12:00:00Z', 'add b')
+    tag('v10.0.0')
+
+    templates = SearchIndex.build(@repository)
+    keys = SearchIndex::Releases.summary_keys(
+      SearchIndex::Releases.release_order(@repository), templates
+    )
+
+    assert_equal 'v10.0.0', keys['latest_release']
+    assert_equal SearchIndex::Releases.tag_url('v10.0.0'), keys['latest_release_url']
+    assert_equal ['v10.0.0', '9.9.9'], keys['releases']
+  end
+
+  def test_summary_keys_skip_a_newest_tag_that_shipped_nothing
+    write_in_repo('http/a.yaml', template_yaml)
+    commit('2024-01-10T12:00:00Z', 'add a')
+    tag('v1.0.0')
+    tag('v2.0.0') # newest tag on the same tree: it ships no template of its own
+
+    templates = SearchIndex.build(@repository)
+    keys = SearchIndex::Releases.summary_keys(
+      SearchIndex::Releases.release_order(@repository), templates
+    )
+
+    # The summary row's release must stay filterable: "latest" names the
+    # newest shipped release, not the raw newest tag.
+    assert_equal 'v1.0.0', keys['latest_release']
+    assert_equal ['v1.0.0'], keys['releases']
+  end
+
+  def test_summary_keys_without_tags
+    write_in_repo('http/a.yaml', template_yaml)
+    commit('2024-01-10T12:00:00Z', 'add a')
+
+    keys = SearchIndex::Releases.summary_keys([], SearchIndex.build(@repository))
+
+    assert_nil keys['latest_release']
+    assert_nil keys['latest_release_url']
+    assert_empty keys['releases']
+  end
+
+  def test_shipped_releases_list_shipped_tags_newest_first
+    write_in_repo('http/a.yaml', template_yaml)
+    commit('2024-01-10T12:00:00Z', 'add a')
+    tag('v1.0.0')
+    tag('v2.0.0') # same tree as v1.0.0: it ships no template of its own
+
+    write_in_repo('http/b.yaml', template_yaml.sub('test-template', 'b-template'))
+    commit('2024-02-10T12:00:00Z', 'add b')
+    tag('v10.0.0')
+
+    templates = SearchIndex.build(@repository)
+    tags = SearchIndex::Releases.release_order(@repository)
+
+    assert_equal ['v10.0.0', 'v1.0.0'], SearchIndex::Releases.shipped(tags, templates)
+  end
+
+  def test_shipped_releases_without_tags_is_empty
+    write_in_repo('http/a.yaml', template_yaml)
+    commit('2024-01-10T12:00:00Z', 'add a')
+
+    assert_empty SearchIndex::Releases.shipped([], SearchIndex.build(@repository))
+  end
+
   private
 
   def releases_by_path(templates)

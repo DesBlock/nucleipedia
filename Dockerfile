@@ -38,8 +38,9 @@ COPY . .
 # (the fetch of search.json) must resolve without the prefix.
 RUN bundle exec jekyll build --baseurl ''
 
-# Same check CI runs (pages.yml): fail the build on an empty index.
-RUN ruby -rjson -e 'index = JSON.parse(File.read("_site/search.json")); count = index["count"].to_i; abort "Search index is empty or incomplete" unless count.positive? && index["templates"].to_a.length == count'
+# Same check CI runs (pages.yml): fail the build on an empty or
+# release-inconsistent index.
+RUN ruby -rjson -e 'index = JSON.parse(File.read("_site/search.json")); count = index["count"].to_i; templates = index["templates"].to_a; releases = index["releases"].to_a; firsts = templates.filter_map { |t| t["first_release"] }; abort "Search index is empty or incomplete" unless count.positive? && templates.length == count; abort "Release keys disagree with the templates" unless (firsts.empty? && releases.empty? && index["latest_release"].nil?) || (!firsts.empty? && releases.sort == firsts.uniq.sort && index["latest_release"] == releases.first)'
 
 # ---- Serve stage: node static server ----
 FROM node:22-alpine AS serve

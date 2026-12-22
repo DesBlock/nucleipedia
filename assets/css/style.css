@@ -82,6 +82,12 @@ button,
         white-space: nowrap;
 }
 
+.summary {
+        color: var(--muted);
+        font-size: 13px;
+        margin: -4px 0 12px;
+}
+
 .chip,
 .more button {
         cursor: pointer;

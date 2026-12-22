@@ -51,7 +51,7 @@ jobs:
           destination: ./_site
 
       - name: Verify published search index
-        run: ruby -rjson -e 'index = JSON.parse(File.read("_site/search.json")); count = index["count"].to_i; abort "Search index is empty or incomplete" unless count.positive? && index["templates"].to_a.length == count'
+        run: ruby -rjson -e 'index = JSON.parse(File.read("_site/search.json")); count = index["count"].to_i; templates = index["templates"].to_a; releases = index["releases"].to_a; firsts = templates.filter_map { |t| t["first_release"] }; abort "Search index is empty or incomplete" unless count.positive? && templates.length == count; abort "Release keys disagree with the templates" unless (firsts.empty? && releases.empty? && index["latest_release"].nil?) || (!firsts.empty? && releases.sort == firsts.uniq.sort && index["latest_release"] == releases.first)'
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
